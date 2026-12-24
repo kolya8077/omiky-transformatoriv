@@ -501,9 +501,9 @@ function drawSync(){
     const ol=el('ol'),li=(...x)=>{const e=el('li');e.append(...x);ol.append(e)};
     const a=el('a','','script.google.com');a.href='https://script.google.com/home/projects/create';a.target='_blank';a.rel='noopener';
     li(button('Скопіювати скрипт','plain',async()=>tell(await copyText(script(cfg.key))?'Скрипт скопійовано.':'Не вдалося скопіювати.',false)));
-    li('Відкрийте ',a,', видаліть весь код у редакторі, вставте скопійований і збережіть.');
-    li('Натисніть Deploy, потім New deployment і виберіть тип Web app. Execute as: ',el('b','','Me'),'. Who has access: ',el('b','','Anyone'),'.');
-    li('Підтвердьте доступ до свого Диска. Google попередить, що застосунок не перевірений: це ваш власний скрипт, тож виберіть Advanced і продовжте.');
+    li('Відкрийте ',a,'. Клацніть у код, натисніть Ctrl+A і Delete, щоб не лишилося нічого, зокрема myFunction. Вставте скопійоване (Ctrl+V) і збережіть (Ctrl+S).');
+    li('Натисніть «Ввести в дію» (Deploy), потім нове введення в дію (New deployment) і виберіть тип «Веб-додаток» (Web app). Виконувати від імені: ',el('b','','я (Me)'),'. Хто має доступ: ',el('b','','усі (Anyone)'),'.');
+    li('Підтвердьте доступ до свого Диска. Google попередить, що застосунок не перевірений: це ваш власний скрипт, тож виберіть «Додатково» (Advanced) і продовжте.');
     const inp=el('input');inp.autocomplete='off';inp.placeholder='https://script.google.com/…/exec';
     const lab=el('label','f','Адреса скрипта або посилання з іншого пристрою');lab.append(inp);
     const me=el('input');me.maxLength=40;me.autocomplete='off';const ml=el('label','f',"Ваше ім'я, його бачитимуть колеги");ml.append(me);ml.style.marginTop='10px';
