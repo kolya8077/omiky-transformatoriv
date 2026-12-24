@@ -30,6 +30,7 @@ header .top{flex-wrap:wrap;gap:0 16px}
 #hist,#sync{padding:14px 10px}
 #sync ol{padding-left:22px;margin:0 0 12px}#sync li{margin-bottom:12px}#sync li b{font-weight:650}
 #sync a{color:var(--steel)}#sync .main{width:100%;background:var(--steel);color:#fff;font-weight:650;margin-top:8px}
+#sync details{margin-top:12px}#sync summary{padding:10px 0;color:var(--steel);cursor:pointer}
 #msg{min-height:22px;margin:10px 0 0}#msg.bad{color:var(--bad)}
 .rec{background:var(--paper);border-radius:4px;margin-bottom:10px;display:flex}
 .rec .go{flex:1;min-width:0;background:transparent;text-align:left;padding:12px}
@@ -529,7 +530,7 @@ function drawSync(){
   if(cfg.url){
     const st=el('p','',netText);st.id='state';st.className=netBad?'bad':'';
     const turnOff=button('Вимкнути на цьому пристрої','danger',()=>{if(!confirm('Вимкнути синхронізацію? Ваші виміри залишаться на пристрої та на Диску, а виміри колег із пристрою зникнуть.'))return;
-      forget();cfg={};people=[];keep();net('');drawSync()});
+      forget();cfg=cfg.owner?{key:cfg.key}:{};people=[];keep();net('');drawSync()});
     box.append(el('h2','','Синхронізацію ввімкнено'),st,
       el('p','note',cfg.owner?'Ви власник: усі виміри зберігаються на вашому Google Диску у файлі omiky-istoriia.json.'
         :'Ви підключені як «'+(cfg.name||'')+'». Свої виміри можна змінювати, чужі лише переглядати. Усі виміри лежать на Диску власника.'),
@@ -538,6 +539,13 @@ function drawSync(){
     if(cfg.owner){
       const sec=el('section'),ppl=el('div'),inv=el('div');ppl.id='people';inv.id='invite';
       sec.append(el('h2','','Доступ для колег'),inv,ppl);
+      const mv=el('details'),ai=el('input'),al=el('label','f','Нова адреса, що закінчується на /exec');ai.autocomplete='off';al.append(ai);
+      mv.append(el('summary','','Змінилася адреса скрипта'),al,button('Перейти на нову адресу','main',async()=>{const v=ai.value.trim();
+        if(!GOOD_URL.test(v)){tell('Вставте адресу веб-додатка, що закінчується на /exec.',true);return}
+        tell('Перевіряю нову адресу…');
+        try{await connect({url:v,key:cfg.key});drawSync();note('Адресу змінено. Виміри на місці.')}
+        catch(e){tell(e instanceof TypeError?"Не вдалося з'єднатися. Перевірте, чи доступ до скрипта мають «Усі». Стара адреса діє далі.":e.message==='key'?'У новому скрипті інший ключ. Скопіюйте скрипт звідси ще раз і введіть у дію нову версію. Стара адреса діє далі.':why(e)+' Стара адреса діє далі.',true)}}));
+      box.append(mv);
       box.append(turnOff);sec.append(msg);$('sync').replaceChildren(box,sec);drawPeople();sync();return}
     box.append(turnOff,msg);
   }else if(joining){
