@@ -627,10 +627,10 @@ $('remove').onclick=()=>{if(confirm('Видалити трансформатор
 
 /* Витяг: сторінка в пунктах A4, малюється на canvas */
 const W=595,H=842,M=36,F='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
-const COL=[M,M+123,M+223,M+323,M+423,W-M],NUM=[M,M+43,M+163,M+283,M+403,W-M],BARE=[M,M+131,M+262,M+392,W-M];
+const COL=[M,M+123,M+223,M+323,M+423,W-M],NUM=[M,M+43,M+163,M+283,M+403,W-M],BARE=[M,M+131,M+262,M+392,W-M],ABC=BARE.slice(0,4);
 function txt(c,s,x,y,o={}){c.font=(o.b?'600 ':'')+(o.s||10)+'px '+F;c.fillStyle=o.c||'#14232d';c.textAlign=o.a||'left';c.fillText(s,x,y,o.w)}
 function cells(c,y,vals,o={}){
-  const cols=o.cols||COL,last=vals.length-1,left=cols!==BARE&&cols!==NUM;
+  const cols=o.cols||COL,last=vals.length-1,left=![BARE,NUM,ABC].includes(cols);
   if(o.fill){c.fillStyle=o.fill;c.fillRect(cols[0],y,cols[cols.length-1]-cols[0],18)}
   c.strokeStyle='#98a5ad';c.lineWidth=.6;
   vals.forEach((v,i)=>{c.strokeRect(cols[i],y,cols[i+1]-cols[i],18);
@@ -643,7 +643,7 @@ function wrapText(s,size,width){
     const t=line?line+' '+w:w;if(c.measureText(t).width>width){out.push(line);line=w}else line=t}
   if(line)out.push(line);return out}
 function table(title,head,rows,cols){return{t:{title,head,rows},h:22+18*(rows.length+1)+10,draw(c,y){
-  txt(c,title,M,y+15,{b:1,s:11.5});cells(c,y+22,head,{b:1,fill:'#e4eaed',cols});
+  txt(c,title,M,y+15,{b:1,s:11.5,w:W-2*M});cells(c,y+22,head,{b:1,fill:'#e4eaed',cols});
   rows.forEach((r,i)=>cells(c,y+40+i*18,r.v,{bad:r.bad,fill:r.bad?'#fbe3e4':null,cols}))}}}
 function lines(arr,size,opt={}){const lh=size*1.4;return{p:arr,h:arr.length*lh+(opt.after||0),draw(c,y){arr.forEach((s,i)=>txt(c,s,M,y+size+i*lh,{s:size,...opt}))}}}
 function report(){
@@ -653,7 +653,7 @@ function report(){
   if(info.length)out.push(lines(info,11,{after:8}));
   let any=false;
   S.list.forEach((t,n)=>{
-    const res=resistance(t),ins=INS.map((x,i)=>[x,t.ins[i]]).filter(r=>filled(r[1])),cab=t.cables.map((k,i)=>[k.note.trim()||(t.cables.length>1?'Кабель '+(i+1):''),k.v]).filter(r=>filled(r[1]));
+    const res=resistance(t),ins=INS.map((x,i)=>[x,t.ins[i]]).filter(r=>filled(r[1])),cab=t.cables.map((k,i)=>['Ізоляція кабелю'+(k.note.trim()?': '+k.note.trim():t.cables.length>1?' '+(i+1):''),k.v]).filter(r=>filled(r[1]));
     if(!res.length&&!ins.length&&!cab.length)return;any=true;
     const intro=[lines(wrapText('Трансформатор '+(t.name.trim()||n+1),14,W-2*M),14,{b:1,after:3})];
     const k=counts(t);
@@ -662,7 +662,7 @@ function report(){
     const body=res.map(s=>table(s.title,[...(s.no?['№']:[]),...s.names,'Різниця, %'],s.rows.map(([no,v])=>{const d=diff(v);
       return{bad:!!d&&d.bad,v:[...(s.no?[no]:[]),...v.map(comma),d?fmt(d.up):'—']}}),s.no?NUM:BARE));
     if(ins.length)body.push(table('Опір ізоляції',['Ділянка','R15','R60','Кабс'],ins.map(([x,v])=>{const q=kabs(v);return{v:[x,...v.map(comma),q==null?'—':fmt(q)]}}),COL.slice(0,5)));
-    if(cab.length)body.push(table('Ізоляція кабелів',['Кабель','A','B','C'],cab.map(([x,v])=>({v:[x,...v.map(comma)]})),[M,M+307,M+379,M+451,W-M]));
+    cab.forEach(([x,v])=>body.push(table(x,['A','B','C'],[{v:v.map(comma)}],ABC)));
     const first=[...intro,body.shift()];
     out.push({parts:first,h:first.reduce((a,b)=>a+b.h,0),draw(c,y){for(const b of first){b.draw(c,y);y+=b.h}}},...body)});
   return any?out:null}
