@@ -52,24 +52,34 @@ main{padding:14px 10px}
 section{background:var(--paper);padding:14px 12px;margin-bottom:10px;border-radius:4px}
 h2{font-size:18px;margin:0 0 10px}
 .note{color:var(--soft);font-size:14px;margin:0 0 10px}
-.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .wide{grid-column:1/-1}
-label.f{display:block;font-size:14px;color:var(--soft)}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+label.f{display:block;min-width:0;font-size:14px;color:var(--soft)}
 input,select{width:100%;min-width:0;height:46px;border:1px solid #82929c;border-radius:4px;background:#fff;padding:0 8px;color:var(--ink);font-size:17px}
 label.f input,label.f select{margin-top:3px}
 .g input{text-align:center;padding:0;font-size:16px;font-variant-numeric:tabular-nums}
 input.err{border:2px solid var(--bad);background:#fdecec}
-.g{display:grid;grid-template-columns:20px repeat(3,minmax(0,1fr)) 72px;gap:4px;align-items:center;margin-bottom:6px}
-.g.nn{grid-template-columns:repeat(3,minmax(0,1fr)) 78px}
-.g.ins{grid-template-columns:84px repeat(2,minmax(0,1fr)) 76px}
-.g.cab{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g{display:grid;grid-template-columns:20px repeat(3,minmax(0,1fr)) 50px 42px;gap:4px;align-items:center;margin-bottom:6px}
+.g.nn{grid-template-columns:repeat(3,minmax(0,1fr)) 50px 42px}
+.g .wide2{grid-column:span 2}
+.g input,.g .r{height:54px}
+.g input.long:not(:focus){font-size:14px}
+.g input.sel{border:2px solid #2b84bd}
+.step{display:grid;grid-template-rows:1fr 1fr;gap:2px;height:54px}
+.step button{min-height:0;background:#d5e2ea;color:var(--steel);padding:0;display:grid;place-items:center;border-radius:4px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.step button:active{background:var(--steel);color:#fff}
+.step svg{width:16px;height:10px;pointer-events:none}
+.g.ins{grid-template-columns:84px repeat(2,minmax(0,1fr)) 50px 42px}
+.g.cab{grid-template-columns:repeat(3,minmax(0,1fr)) 42px}
 .h{font-weight:650;font-size:14px;text-align:center;border-bottom:5px solid var(--line);padding-bottom:2px}
 .g .h:last-child{font-size:13px;white-space:nowrap;padding-top:1px}.g.cab .h:last-child{font-size:14px;padding-top:0}
 .pa{border-color:var(--a)}.pb{border-color:var(--b)}.pc{border-color:var(--c)}
 .n{text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
 .set{margin-top:14px}.set:first-of-type{margin-top:0}
-.r{height:46px;display:flex;flex-direction:column;justify-content:center;text-align:right;padding-right:7px;border-radius:4px;line-height:1.2;font-size:15px;font-variant-numeric:tabular-nums;background:#edf1f3}
-.r b{font-size:17px}
+.r{height:46px;display:flex;flex-direction:column;justify-content:center;text-align:center;border-radius:4px;line-height:1.2;font-size:15px;font-variant-numeric:tabular-nums;background:#edf1f3}
+.r b{font-size:16px}.r b.long{font-size:12px}
 .r.bad{background:var(--bad);color:#fff}
 .plain{width:100%;background:#d5e2ea;color:var(--steel);font-weight:650;margin-top:6px}
 .danger{width:100%;background:transparent;color:var(--bad);text-decoration:underline;text-underline-offset:3px}
@@ -153,7 +163,7 @@ use(S||fresh());
 /* Розрахунки, як у файлі Numbers */
 function num(s){s=String(s).replace(/\s/g,'').replace(',','.');return /^(\d+\.?\d*|\.\d+)$/.test(s)?Number(s):NaN}
 const round2=x=>Math.sign(x)*Math.round((Math.abs(x)+1e-10)*100)/100;
-function diff(v){const a=v.map(num);if(!a.every(x=>x>0))return null;
+function diff(v){const a=v.filter(x=>x.trim()).map(num);if(a.length<2||!a.every(x=>x>0))return null; // досить двох значень із трьох
   const mx=Math.max(...a),mn=Math.min(...a),up=round2(mx/mn*100-100);
   return{up,bad:up>LIMIT}}
 function kabs(v){const a=num(v[0]),b=num(v[1]);return a>0&&b>=0?b/a:null}
@@ -163,17 +173,37 @@ const tapHead=t=>t.mode==='phase'?HP:HV;
 let refresh=[];
 function field(arr,i,label){
   const e=el('input');e.inputMode='decimal';e.autocomplete='off';e.enterKeyHint='next';e.value=arr[i];e.setAttribute('aria-label',label);
-  const check=()=>e.classList.toggle('err',!!e.value.trim()&&!(num(e.value)>=0));
+  const check=()=>{e.classList.toggle('err',!!e.value.trim()&&!(num(e.value)>=0));e.classList.toggle('long',e.value.trim().length>6)};
   e.addEventListener('input',()=>{arr[i]=e.value;check();update()});check();return e}
+/* Стрілки змінюють останній розряд вибраного в рядку числа: 254 → 255, 0,254 → 0,255 */
+function nudge(s,dir){const v=num(s);if(!(v>=0))return s;
+  const t=s.trim(),i=t.search(/[.,]/),d=i<0?0:t.length-i-1,k=10**d,x=Math.max(0,Math.round(v*k)+dir);
+  return(x/k).toFixed(d).replace('.',t.includes('.')?'.':',')}
+function stepper(g,title){
+  const all=[...g.querySelectorAll('input')],box=el('div','step edit');let sel=null;
+  const pick=e=>{sel=e;document.querySelectorAll('input.sel').forEach(x=>x.classList.remove('sel'));e.classList.add('sel')};
+  all.forEach(e=>e.addEventListener('focus',()=>{if(!e.readOnly)pick(e)}));
+  const go=dir=>{const e=sel&&sel.value.trim()?sel:all.filter(x=>x.value.trim()).pop();if(!e)return;
+    if(!e.classList.contains('sel'))pick(e);const v=nudge(e.value,dir);if(v!==e.value){e.value=v;e.dispatchEvent(new Event('input'))}};
+  for(const[dir,name,path]of[[1,'Збільшити','M2 8l6-6 6 6'],[-1,'Зменшити','M2 2l6 6 6-6']]){
+    const b=el('button');b.type='button';b.setAttribute('aria-label',name+': '+title);
+    b.innerHTML='<svg viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="'+path+'"/></svg>';
+    let wait=0,rep=0,held=false;const stop=()=>{clearTimeout(wait);clearInterval(rep)};
+    b.addEventListener('mousedown',e=>e.preventDefault()); // клавіатура лишається відкритою
+    b.addEventListener('pointerdown',()=>{stop();held=false;wait=setTimeout(()=>{held=true;rep=setInterval(()=>b.isConnected?go(dir):stop(),90)},400)});
+    for(const n of['pointerup','pointercancel','pointerleave'])b.addEventListener(n,stop);
+    b.addEventListener('contextmenu',e=>e.preventDefault());
+    b.onclick=()=>{if(held){held=false;return}go(dir)};box.append(b)}
+  g.append(box);return g}
 function heads(g,names){names.forEach((n,i)=>g.append(el('div','h p'+'abc'[i],n)))}
-function headRow(names,no){const g=el('div',no?'g':'g nn');if(no)g.append(el('span','n','№'));heads(g,names);g.append(el('div','h','Різниця, %'));return g}
+function headRow(names,no){const g=el('div',no?'g':'g nn');if(no)g.append(el('span','n','№'));heads(g,names);g.append(el('div','h wide2','Різниця, %'));return g}
 function diffRow(names,arr,no,title){
   const g=el('div',no?'g':'g nn');if(no)g.append(el('span','n',no));
   names.forEach((n,i)=>g.append(field(arr,i,title+', '+n)));
   const r=el('div','r');g.append(r);
   refresh.push(()=>{const d=diff(arr);r.classList.toggle('bad',!!d&&d.bad);r.replaceChildren();
-    if(d)r.append(el('b','',fmt(d.up)))});
-  return g}
+    if(d){const x=fmt(d.up);r.append(el('b',x.length>5?'long':'',x))}});
+  return stepper(g,title)}
 function block(title,note){const s=el('section');s.append(el('h2','',title));if(note)s.append(el('p','note',note));return s}
 
 function draw(){
@@ -184,7 +214,7 @@ function draw(){
   if(S.list.length<2&&!S.by){const b=el('button','','+ Трансформатор');b.type='button';b.onclick=()=>{S.list.push(newT());S.cur=1;draw();scrollTo(0,0)};$('tabs').append(b)}
   $('remove').hidden=S.list.length<2||!!S.by;
 
-  const w=block('Опір обмоток','Різниця: на скільки найбільше значення перевищує найменше. Червоне означає понад 2%.');
+  const w=block('Опір обмоток','Різниця: на скільки найбільше значення перевищує найменше. Червоне означає понад 2%. Стрілки змінюють вибране в рядку число.');
   for(const[n,a,title]of[[HV,t.hv,'ВН'],[LP,t.lp,'НН'],[LV,t.lv,'НН']]){const s=el('div','set');s.append(headRow(n),diffRow(n,a,'',title));w.append(s)}
 
   const p=block('Положення перемикача');
@@ -204,15 +234,15 @@ function draw(){
   const z=block('Опір ізоляції','Кабс = R60 / R15');
   const zh=el('div','g ins');zh.append(el('span','','Ділянка'));['R15','R60','Кабс'].forEach(x=>zh.append(el('div','h',x)));z.append(zh);
   INS.forEach((n,i)=>{const g=el('div','g ins');g.append(el('span','',n),field(t.ins[i],0,n+', R15'),field(t.ins[i],1,n+', R60'));
-    const r=el('div','r'),b=el('b');r.append(b);g.append(r);z.append(g);
-    refresh.push(()=>{const k=kabs(t.ins[i]);b.textContent=k==null?'':fmt(k)})});
+    const r=el('div','r'),b=el('b');r.append(b);g.append(r);z.append(stepper(g,n));
+    refresh.push(()=>{const k=kabs(t.ins[i]);b.textContent=k==null?'':fmt(k);b.className=b.textContent.length>5?'long':''})});
 
   const c=block('Кабель','Опір ізоляції кожної жили');
   t.cables.forEach((k,i)=>{const no='Кабель '+(i+1),d=el('div','cable');
     const l=el('label','f','Який це кабель'),q=el('input');q.maxLength=60;q.autocomplete='off';q.enterKeyHint='next';q.value=k.note;
     q.setAttribute('aria-label',no+', коментар');q.oninput=()=>{k.note=q.value;save()};l.append(q);
     const ch=el('div','g cab'),cr=el('div','g cab');heads(ch,['A','B','C']);
-    ['A','B','C'].forEach((n,j)=>cr.append(field(k.v,j,no+', '+n)));
+    ['A','B','C'].forEach((n,j)=>cr.append(field(k.v,j,no+', '+n)));stepper(cr,no);
     if(t.cables.length>1){const top=el('div','top'),x=el('button','del edit','Видалити');x.type='button';x.setAttribute('aria-label','Видалити кабель '+(i+1));
       x.onclick=()=>{if((filled(k.v)||k.note.trim())&&!confirm('Видалити кабель '+(i+1)+' разом із вимірами?'))return;t.cables.splice(i,1);draw()};
       top.append(el('b','',no),x);d.append(top)}
@@ -239,7 +269,7 @@ function update(){
   save();
   const k=counts(S.list[S.cur]);
   if(saveFailed)say('Телефон не дає зберегти дані. Не закривайте сторінку до витягу.',true);
-  else if(!k.done)say('Введіть три фази, щоб побачити різницю.');
+  else if(!k.done)say('Введіть щонайменше дві фази, щоб побачити різницю.');
   else say(k.bad?'Понад 2%: '+k.bad+' з '+k.done:'Усі різниці в межах 2% ('+k.done+')',k.bad>0)}
 
 for(const id of['object','date'])$(id).addEventListener('input',e=>{S[id]=e.target.value;save()});
