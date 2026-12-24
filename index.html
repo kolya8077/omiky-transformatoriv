@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Оміки трансформаторів</title>
+<meta name="description" content="Розрахунок різниці опорів обмоток і коефіцієнта абсорбції трансформаторів">
+<meta name="theme-color" content="#17384d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Оміки">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:light;--bg:#dfe4e6;--paper:#fff;--ink:#14232d;--soft:#4c5d68;--line:#b4bfc5;--steel:#17384d;
+--a:#f0bd00;--b:#1c9347;--c:#d3372f;--bad:#a80f1c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+padding-bottom:calc(120px + env(safe-area-inset-bottom));-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+button{min-height:46px;border:0;border-radius:6px;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid #2b84bd;outline-offset:1px}
+header{background:var(--steel);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 14px 0}
+.wrap{max-width:640px;margin:auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:20px;line-height:1.2;margin:0}
+.top button{background:transparent;color:#fff;text-decoration:underline;text-underline-offset:3px;padding:0 4px;white-space:nowrap}
+header .top{flex-wrap:wrap;gap:0 16px}
+.nav{display:flex;gap:16px;flex:none}.nav button{padding:0}.nav button{font-size:15px}
+#hist,#sync{padding:14px 10px}
+#sync ol{padding-left:22px;margin:0 0 12px}#sync li{margin-bottom:12px}#sync li b{font-weight:650}
+#sync a{color:var(--steel)}#sync .main{width:100%;background:var(--steel);color:#fff;font-weight:650;margin-top:8px}
+#msg{min-height:22px;margin:10px 0 0}#msg.bad{color:var(--bad)}
+.rec{background:var(--paper);border-radius:4px;margin-bottom:10px;display:flex}
+.rec .go{flex:1;min-width:0;background:transparent;text-align:left;padding:12px}
+.rec .go>span{display:block;overflow-wrap:anywhere}
+.rec .t{display:flex!important;justify-content:space-between;gap:10px;margin-top:4px}
+.rec .bad{color:var(--bad);font-weight:650}
+.rec .st{flex:none}
+.rec .del{flex:none;font-size:15px;padding:0 12px}
+.now{color:var(--steel);font-weight:650}
+.tabs{display:flex;gap:4px;margin-top:8px}
+.tabs button{padding:0 16px;border-radius:6px 6px 0 0;background:#2d5168;color:#fff}
+.tabs button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:650}
+main{padding:14px 10px}
+section{background:var(--paper);padding:14px 12px;margin-bottom:10px;border-radius:4px}
+h2{font-size:18px;margin:0 0 10px}
+.note{color:var(--soft);font-size:14px;margin:0 0 10px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wide{grid-column:1/-1}
+label.f{display:block;font-size:14px;color:var(--soft)}
+input,select{width:100%;min-width:0;height:46px;border:1px solid #82929c;border-radius:4px;background:#fff;padding:0 8px;color:var(--ink);font-size:17px}
+label.f input,label.f select{margin-top:3px}
+.g input{text-align:center;padding:0;font-size:16px;font-variant-numeric:tabular-nums}
+input.err{border:2px solid var(--bad);background:#fdecec}
+.g{display:grid;grid-template-columns:20px repeat(3,minmax(0,1fr)) 72px;gap:4px;align-items:center;margin-bottom:6px}
+.g.nn{grid-template-columns:repeat(3,minmax(0,1fr)) 78px}
+.g.ins{grid-template-columns:84px repeat(2,minmax(0,1fr)) 76px}
+.g.cab{grid-template-columns:repeat(3,minmax(0,1fr))}
+.h{font-weight:650;font-size:14px;text-align:center;border-bottom:5px solid var(--line);padding-bottom:2px}
+.g .h:last-child{font-size:13px;white-space:nowrap;padding-top:1px}.g.cab .h:last-child{font-size:14px;padding-top:0}
+.pa{border-color:var(--a)}.pb{border-color:var(--b)}.pc{border-color:var(--c)}
+.n{text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
+.set{margin-top:14px}.set:first-of-type{margin-top:0}
+.r{height:46px;display:flex;flex-direction:column;justify-content:center;text-align:right;padding-right:7px;border-radius:4px;line-height:1.2;font-size:15px;font-variant-numeric:tabular-nums;background:#edf1f3}
+.r b{font-size:17px}
+.r.bad{background:var(--bad);color:#fff}
+.plain{width:100%;background:#d5e2ea;color:var(--steel);font-weight:650;margin-top:6px}
+.danger{width:100%;background:transparent;color:var(--bad);text-decoration:underline;text-underline-offset:3px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--steel);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+#status{font-size:15px}
+.line{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}
+#net{font-size:14px;color:var(--soft);text-align:right}#net.bad{color:var(--bad)}
+#status.bad{color:var(--bad);font-weight:650}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.acts button{background:var(--steel);color:#fff;font-weight:650}
+main .cable{margin-bottom:12px}.cable+.cable{border-top:1px solid var(--line);padding-top:4px}
+.cable .g:first-of-type,.cable label+.g{margin-top:10px}
+.cable .del,.rec .del{background:transparent;color:var(--bad);text-decoration:underline;text-underline-offset:3px;padding:0 4px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><h1 id="title">Оміки трансформаторів</h1><div class="nav"><button id="open" type="button">Історія</button><button id="reset" type="button">Новий вимір</button><button id="cloud" type="button">Google Диск</button><button id="back" type="button" hidden>Назад</button></div></div>
+  <div class="tabs" id="tabs"></div>
+</div></header>
+<div class="wrap" id="hist" hidden></div>
+<div class="wrap" id="sync" hidden></div>
+<main class="wrap">
+  <section>
+    <div class="fields">
+      <label class="f wide">Об'єкт<input id="object" autocomplete="off"></label>
+      <label class="f">Дата<input id="date" type="date"></label>
+      <label class="f">Температура, °C<input id="temp" inputmode="text" autocomplete="off"></label>
+      <label class="f wide">Назва або номер трансформатора<input id="name" autocomplete="off"></label>
+    </div>
+  </section>
+  <div id="form"></div>
+  <button class="danger" id="remove" type="button" hidden>Видалити цей трансформатор</button>
+</main>
+<div class="bar" id="bar"><div class="wrap">
+  <div class="line"><div id="status" role="status"></div><div id="net" role="status"></div></div>
+  <div class="acts"><button id="pdf" type="button">PDF</button><button id="png" type="button">Фото</button><button id="copy" type="button">Копіювати</button></div>
+</div></div>
+<script>
+'use strict';
+const KEY='omiky-transformatoriv-v1',REC='omiky-vymir-',CUR='omiky-potochnyi',DEL='omiky-vydaleno-',CFG='omiky-dysk', LIMIT=2, SHORT=5, FULL=19;
+const HV=['A-B','B-C','C-A'], HP=['A-0','B-0','C-0'], LP=['a-0','b-0','c-0'], LV=['a-b','b-c','a-c'];
+const INS=['ВН-корпус','НН-корпус','ВН-НН'];
+const $=id=>document.getElementById(id);
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const blank=n=>Array(n).fill('');
+const newCable=()=>({note:'',v:blank(3)});
+const newT=()=>({name:'',temp:'',mode:'phase',rows:SHORT,hv:blank(3),lp:blank(3),lv:blank(3),lv2:blank(3),
+  taps:Array.from({length:FULL},()=>blank(3)),ins:Array.from({length:3},()=>blank(2)),cables:[newCable()]});
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const fresh=()=>({id:Date.now(),object:'',date:today(),cur:0,list:[newT()]});
+/* Кожен вимір лежить у пам'яті телефона окремим записом */
+function good(x){if(!x||!Array.isArray(x.list)||!x.list.length)return null;
+  for(const t of x.list)if(!t.cables){t.cables=[{note:'',v:t.cable||blank(3)}];delete t.cable}
+  delete x.scale;if(!x.updated)x.updated=x.id||Date.now();return x}
+function load(key){try{return good(JSON.parse(localStorage.getItem(key)))}catch(e){return null}}
+function records(){const a=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(REC)){const x=load(k);if(x)a.push(x)}}}catch(e){}
+  return a.sort((x,y)=>(y.date||'').localeCompare(x.date||'')||y.id-x.id)}
+const isEmpty=x=>!x.object.trim()&&x.list.every(t=>!t.name.trim()&&!t.temp.trim()&&
+  ![t.hv,t.lp,t.lv,t.lv2,...t.taps,...t.ins,...t.cables.map(k=>k.v)].some(filled)&&!t.cables.some(k=>k.note.trim()));
+const comma=x=>x.trim().replace('.',',')||'—';
+const filled=v=>v.some(x=>x.trim());
+let saveFailed=false,seen='';
+const content=x=>JSON.stringify({...x,cur:0,updated:0});
+function use(x){S=x;seen=content(x)}
+function put(x){localStorage.setItem(REC+x.id,JSON.stringify(x));localStorage.removeItem(DEL+x.id)}
+function drop(id,when){localStorage.removeItem(REC+id);localStorage.setItem(DEL+id,when)}
+function save(){try{
+  const now=content(S),changed=now!==seen;
+  if(changed)S.updated=Math.max(Date.now(),(S.updated||0)+1);
+  if(!isEmpty(S))put(S);else if(localStorage.getItem(REC+S.id))drop(S.id,S.updated);
+  localStorage.setItem(CUR,S.id);seen=now;saveFailed=false;if(changed)soon()}catch(e){saveFailed=true}}
+let S=null;
+try{const old=load(KEY);if(old){S={...old,id:Date.now()};put(S);localStorage.setItem(CUR,S.id);localStorage.removeItem(KEY)}
+  else S=load(REC+localStorage.getItem(CUR))}catch(e){}
+use(S||fresh());
+
+/* Розрахунки, як у файлі Numbers */
+function num(s){s=String(s).replace(/\s/g,'').replace(',','.');return /^(\d+\.?\d*|\.\d+)$/.test(s)?Number(s):NaN}
+const round2=x=>Math.sign(x)*Math.round((Math.abs(x)+1e-10)*100)/100;
+function diff(v){const a=v.map(num);if(!a.every(x=>x>0))return null;
+  const mx=Math.max(...a),mn=Math.min(...a),up=round2(mx/mn*100-100);
+  return{up,bad:up>LIMIT}}
+function kabs(v){const a=num(v[0]),b=num(v[1]);return a>0&&b>=0?b/a:null}
+const fmt=x=>x.toLocaleString('uk-UA',{minimumFractionDigits:2,maximumFractionDigits:2}).replace('-','−');
+const tapHead=t=>t.mode==='phase'?HP:HV;
+
+let refresh=[];
+function field(arr,i,label){
+  const e=el('input');e.inputMode='decimal';e.autocomplete='off';e.enterKeyHint='next';e.value=arr[i];e.setAttribute('aria-label',label);
+  const check=()=>e.classList.toggle('err',!!e.value.trim()&&!(num(e.value)>=0));
+  e.addEventListener('input',()=>{arr[i]=e.value;check();update()});check();return e}
+function heads(g,names){names.forEach((n,i)=>g.append(el('div','h p'+'abc'[i],n)))}
+function headRow(names,no){const g=el('div',no?'g':'g nn');if(no)g.append(el('span','n','№'));heads(g,names);g.append(el('div','h','Різниця, %'));return g}
+function diffRow(names,arr,no,title){
+  const g=el('div',no?'g':'g nn');if(no)g.append(el('span','n',no));
+  names.forEach((n,i)=>g.append(field(arr,i,title+', '+n)));
+  const r=el('div','r');g.append(r);
+  refresh.push(()=>{const d=diff(arr);r.classList.toggle('bad',!!d&&d.bad);r.replaceChildren();
+    if(d)r.append(el('b','',fmt(d.up)))});
+  return g}
+function block(title,note){const s=el('section');s.append(el('h2','',title));if(note)s.append(el('p','note',note));return s}
+
+function draw(){
+  const t=S.list[S.cur];refresh=[];
+  $('object').value=S.object;$('date').value=S.date;$('name').value=t.name;$('temp').value=t.temp;
+  $('tabs').replaceChildren(...S.list.map((x,i)=>{const b=el('button','','Т-'+(i+1));b.type='button';b.setAttribute('aria-pressed',i===S.cur);
+    b.setAttribute('aria-label','Трансформатор '+(i+1));b.onclick=()=>{S.cur=i;draw()};return b}));
+  if(S.list.length<2){const b=el('button','','+ Трансформатор');b.type='button';b.onclick=()=>{S.list.push(newT());S.cur=1;draw();scrollTo(0,0)};$('tabs').append(b)}
+  $('remove').hidden=S.list.length<2;
+
+  const w=block('Опір обмоток','Різниця: на скільки найбільше значення перевищує найменше. Червоне означає понад 2%.');
+  for(const[n,a,title]of[[HV,t.hv,'ВН'],[LP,t.lp,'НН'],[LV,t.lv,'НН']]){const s=el('div','set');s.append(headRow(n),diffRow(n,a,'',title));w.append(s)}
+
+  const p=block('Положення перемикача');
+  const l=el('label','f','Що вимірюєте'),q=el('select');
+  for(const[v,x]of[['phase','Фазні: A-0, B-0, C-0'],['line','Лінійні: A-B, B-C, C-A']]){const o=el('option','',x);o.value=v;q.append(o)}
+  q.value=t.mode;q.onchange=()=>{t.mode=q.value;draw()};l.append(q);l.style.marginBottom='12px';p.append(l);
+  const h=tapHead(t);p.append(headRow(h,true));
+  for(let i=0;i<t.rows;i++)p.append(diffRow(h,t.taps[i],i+1,'Положення '+(i+1)));
+  const more=el('button','plain');more.type='button';
+  if(t.rows<FULL){more.textContent='+ Додати рядки до 19';more.onclick=()=>{t.rows=FULL;draw()}}
+  else{more.textContent='Залишити 5 рядків';more.onclick=()=>{t.rows=SHORT;draw()};
+    refresh.push(()=>{more.hidden=t.taps.slice(SHORT).some(filled)})}
+  p.append(more);
+
+  const v2=block('НН, другий вимір');v2.append(headRow(LV),diffRow(LV,t.lv2,'','НН, другий вимір'));
+
+  const z=block('Опір ізоляції','Кабс = R60 / R15');
+  const zh=el('div','g ins');zh.append(el('span','','Ділянка'));['R15','R60','Кабс'].forEach(x=>zh.append(el('div','h',x)));z.append(zh);
+  INS.forEach((n,i)=>{const g=el('div','g ins');g.append(el('span','',n),field(t.ins[i],0,n+', R15'),field(t.ins[i],1,n+', R60'));
+    const r=el('div','r'),b=el('b');r.append(b);g.append(r);z.append(g);
+    refresh.push(()=>{const k=kabs(t.ins[i]);b.textContent=k==null?'':fmt(k)})});
+
+  const c=block('Кабель','Опір ізоляції кожної жили');
+  t.cables.forEach((k,i)=>{const no='Кабель '+(i+1),d=el('div','cable');
+    const l=el('label','f','Який це кабель'),q=el('input');q.maxLength=60;q.autocomplete='off';q.enterKeyHint='next';q.value=k.note;
+    q.setAttribute('aria-label',no+', коментар');q.oninput=()=>{k.note=q.value;save()};l.append(q);
+    const ch=el('div','g cab'),cr=el('div','g cab');heads(ch,['A','B','C']);
+    ['A','B','C'].forEach((n,j)=>cr.append(field(k.v,j,no+', '+n)));
+    if(t.cables.length>1){const top=el('div','top'),x=el('button','del','Видалити');x.type='button';x.setAttribute('aria-label','Видалити кабель '+(i+1));
+      x.onclick=()=>{if((filled(k.v)||k.note.trim())&&!confirm('Видалити кабель '+(i+1)+' разом із вимірами?'))return;t.cables.splice(i,1);draw()};
+      top.append(el('b','',no),x);d.append(top)}
+    d.append(l,ch,cr);c.append(d)});
+  const add=el('button','plain','+ Додати кабель');add.type='button';
+  add.onclick=()=>{t.cables.push(newCable());draw();document.querySelector('.cable:last-of-type input').focus()};c.append(add);
+  $('form').replaceChildren(w,p,v2,z,c);update()}
+
+function resistance(t){
+  const h=tapHead(t);
+  return[{title:'ВН',names:HV,rows:[['',t.hv]]},{title:'НН, фазні',names:LP,rows:[['',t.lp]]},{title:'НН, лінійні',names:LV,rows:[['',t.lv]]},
+    {title:'Положення перемикача',no:true,names:h,rows:t.taps.slice(0,t.rows).map((v,i)=>[String(i+1),v])},
+    {title:'НН, другий вимір',names:LV,rows:[['',t.lv2]]}]
+    .map(s=>({...s,rows:s.rows.filter(r=>filled(r[1]))})).filter(s=>s.rows.length)}
+function counts(t){let done=0,bad=0;for(const s of resistance(t))for(const r of s.rows){const d=diff(r[1]);if(d){done++;if(d.bad)bad++}}return{done,bad}}
+function say(text,bad){$('status').textContent=text;$('status').className=bad?'bad':''}
+function update(){
+  refresh.forEach(f=>f());
+  save();
+  const k=counts(S.list[S.cur]);
+  if(saveFailed)say('Телефон не дає зберегти дані. Не закривайте сторінку до витягу.',true);
+  else if(!k.done)say('Введіть три фази, щоб побачити різницю.');
+  else say(k.bad?'Понад 2%: '+k.bad+' з '+k.done:'Усі різниці в межах 2% ('+k.done+')',k.bad>0)}
+
+for(const id of['object','date'])$(id).addEventListener('input',e=>{S[id]=e.target.value;save()});
+for(const id of['name','temp'])$(id).addEventListener('input',e=>{S.list[S.cur][id]=e.target.value;save()});
+document.addEventListener('keydown',e=>{if(e.key!=='Enter'||e.target.tagName!=='INPUT')return;
+  const a=[...document.querySelectorAll('main input')],n=a[a.indexOf(e.target)+1];e.preventDefault();n?n.focus():e.target.blur()});
+$('reset').onclick=()=>{
+  if(isEmpty(S)){say('Це вже новий порожній вимір.');scrollTo(0,0);return}
+  save();if(saveFailed){update();return}
+  use(fresh());draw();scrollTo(0,0);say('Попередній вимір збережено в історії.')};
+
+/* Історія */
+const dmy=d=>d?d.split('-').reverse().join('.'):'Без дати';
+function drawHistory(){
+  const list=records();
+  $('hist').replaceChildren(...list.map(x=>{
+    const card=el('div','rec'),go=el('button','go'),del=el('button','del','Видалити');go.type=del.type='button';
+    go.append(el('b','',x.object.trim()||'Без назви об\'єкта'),el('span','note',dmy(x.date)));go.lastChild.style.margin=0;
+    if(x.id===S.id)go.append(el('span','now','Зараз відкритий'));
+    x.list.forEach((t,i)=>{const k=counts(t),row=el('span','t');
+      row.append(el('span','','Т-'+(i+1)+(t.name.trim()?'  '+t.name.trim():'')),
+        el('span','st'+(k.bad?' bad':''),k.bad?'Понад 2%: '+k.bad:k.done?'У межах 2%':'Без різниці'));go.append(row)});
+    go.onclick=()=>{const y=load(REC+x.id);if(!y){drawHistory();return}y.cur=0;use(y);draw();history.back()};
+    del.setAttribute('aria-label','Видалити вимір '+(x.object.trim()||dmy(x.date)));
+    del.onclick=()=>{if(!confirm('Видалити вимір «'+(x.object.trim()||dmy(x.date))+'» з історії'+(cfg.url?' на всіх пристроях':'')+'? Повернути його не вийде.'))return;
+      try{drop(x.id,Math.max(Date.now(),x.updated+1))}catch(e){}
+      if(x.id===S.id){use(fresh());draw()}drawHistory();soon()};
+    card.append(go,del);return card}));
+  if(!list.length)$('hist').append(el('p','','Історія порожня. Вимір з\'явиться тут, щойно ви введете перші дані.'))}
+function view(){const v=history.state&&history.state.view||'',h=!!v;
+  if(v==='hist')drawHistory();if(v==='sync')drawSync();
+  $('hist').hidden=v!=='hist';$('sync').hidden=v!=='sync';$('back').hidden=!h;
+  document.querySelector('main').hidden=$('bar').hidden=$('tabs').hidden=$('open').hidden=$('reset').hidden=$('cloud').hidden=h;
+  $('title').textContent=v==='hist'?'Історія вимірів':v==='sync'?'Google Диск':'Оміки трансформаторів';scrollTo(0,0)}
+$('open').onclick=()=>{save();history.pushState({view:'hist'},'');view();sync()};
+$('cloud').onclick=()=>{history.pushState({view:'sync'},'');view()};
+$('back').onclick=()=>history.back();
+addEventListener('popstate',view);
+
+/* Синхронізація: сторінка надсилає зміни скрипту у вашому Google-акаунті, а він тримає один файл на Диску */
+let cfg={};try{cfg=JSON.parse(localStorage.getItem(CFG))||{}}catch(e){}
+const keep=()=>{try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(e){}};
+let busy=false,timer=0,netText='',netBad=false;
+function net(text,bad){netText=text;netBad=!!bad;$('net').textContent=cfg.url?text:'';$('net').className=bad?'bad':'';
+  const n=$('state');if(n){n.textContent=text;n.className=bad?'bad':''}}
+function soon(){if(cfg.url){net('Чекає синхронізації');clearTimeout(timer);timer=setTimeout(sync,2500)}}
+function pending(){const out=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
+    if(k.startsWith(REC)){const x=load(k);if(x&&(cfg.sent||{})[x.id]!==x.updated)out.push({id:x.id,updated:x.updated,data:{...x,cur:0}})}
+    else if(k.startsWith(DEL)){const id=+k.slice(DEL.length),u=+localStorage.getItem(k);if(cfg.sent[id]!==u)out.push({id,updated:u,deleted:true})}}
+  return out}
+function accept(x){
+  const id=+x.id,mine=load(REC+id),at=Math.max(mine?mine.updated:0,+localStorage.getItem(DEL+id)||0);
+  if(!id||!(x.updated>0))return false;
+  if(x.updated<=at){if(x.updated===at)cfg.sent[id]=at;return false}
+  if(x.deleted){drop(id,x.updated);if(id===S.id)use(fresh())}
+  else{const d=good(x.data);if(!d)return false;d.id=id;d.updated=x.updated;put(d);if(id===S.id){d.cur=Math.min(S.cur,d.list.length-1);use(d)}}
+  cfg.sent[id]=x.updated;return id}
+async function ask(url,body,opt){
+  const res=await fetch(url,{method:'POST',body:JSON.stringify(body),...opt}),text=await res.text();
+  let r;try{r=JSON.parse(text)}catch(e){throw new Error('reply')}
+  if(r.error)throw new Error(r.error==='key'?'key':'script: '+r.error);
+  if(!r.epoch||!Array.isArray(r.items))throw new Error('reply');return r}
+const why=e=>e.message==='key'?'Ключ не збігається. Скопіюйте скрипт ще раз і розгорніть нову версію.':
+  e.message==='reply'?'Скрипт не відповідає. Перевірте, що доступ до нього має «Anyone» (Усі).':
+  e.message.startsWith('script: ')?'Помилка скрипта. '+e.message.slice(8):"Немає зв'язку. Дані збережено на пристрої.";
+async function sync(){
+  if(!cfg.url||busy)return;
+  if(!navigator.onLine){net("Немає зв'язку, дані на пристрої");return}
+  busy=true;clearTimeout(timer);net('Синхронізація…');
+  try{
+    for(let round=0;round<3;round++){
+      const url=cfg.url,push=pending(),r=await ask(url,{key:cfg.key,epoch:cfg.epoch||'',since:cfg.since||0,push});
+      if(cfg.url!==url)return;
+      const again=r.epoch!==cfg.epoch&&!!cfg.epoch;
+      if(r.epoch!==cfg.epoch){cfg.epoch=r.epoch;cfg.sent={}}
+      push.forEach(x=>cfg.sent[x.id]=x.updated);
+      if(again)cfg.sent={};
+      const open=S,got=r.items.map(accept).filter(Boolean);cfg.since=r.rev;keep();
+      if(S!==open){const y=scrollY;draw();scrollTo(0,y)}
+      if(got.length&&!$('hist').hidden)drawHistory();
+      if(!again&&!pending().length)break}
+    net('Синхронізовано '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){console.warn('sync',e);net(e.message==='key'||e.message==='reply'||e.message.startsWith('script: ')?'Помилка синхронізації':"Немає зв'язку, дані на пристрої",true);
+    const m=$('msg');if(m){m.textContent=why(e);m.className='bad'}}
+  finally{busy=false}}
+addEventListener('online',sync);
+document.addEventListener('visibilitychange',sync);
+setInterval(()=>{if(!document.hidden)sync()},45000);
+addEventListener('storage',e=>{if(e.key===REC+S.id&&e.newValue){const x=load(e.key);if(x&&x.updated>S.updated){x.cur=Math.min(S.cur,x.list.length-1);use(x);draw()}}
+  if(e.key===CFG&&e.newValue)try{cfg=JSON.parse(e.newValue)}catch(x){}});
+
+/* Код, який власник вставляє у script.google.com */
+function script(key){return `// Історія калькулятора «Оміки трансформаторів» на вашому Google Диску.
+// Ключ нижче секретний: не публікуйте цей код.
+const KEY = '${key}';
+const FILE = 'omiky-istoriia.json';
+
+function doGet() { return ContentService.createTextOutput('Скрипт працює'); }
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    const q = JSON.parse(e.postData.contents);
+    if (q.key !== KEY) return reply({ error: 'key' });
+    lock.waitLock(20000);
+    const file = store(), db = JSON.parse(file.getBlob().getDataAsString('UTF-8'));
+    const extra = {};
+    let changed = false;
+    (q.push || []).forEach(x => {
+      const old = db.items[x.id];
+      if (old && old.updated >= x.updated) { if (old.updated > x.updated) extra[x.id] = true; return; }
+      db.rev++;
+      db.items[x.id] = { id: x.id, updated: x.updated, deleted: !!x.deleted, data: x.deleted ? null : x.data, rev: db.rev };
+      changed = true;
+    });
+    if (changed) file.setContent(JSON.stringify(db));
+    const since = q.epoch === db.epoch ? q.since || 0 : 0;
+    return reply({ epoch: db.epoch, rev: db.rev, items: Object.values(db.items).filter(x => x.rev > since || extra[x.id]) });
+  } catch (err) {
+    return reply({ error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function store() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('file');
+  if (id) {
+    const f = DriveApp.getFileById(id);
+    if (!f.isTrashed()) return f;
+  }
+  const f = DriveApp.createFile(FILE, JSON.stringify({ epoch: Utilities.getUuid(), rev: 0, items: {} }), 'application/json');
+  props.setProperty('file', f.getId());
+  return f;
+}
+
+function reply(x) {
+  return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);
+}
+`}
+const GOOD_URL=/^https:\/\/script\.google\.com\/(?:a\/[\w.-]+\/)?macros\/(?:u\/\d+\/)?s\/[\w-]+\/exec$/;
+function parseLink(text){const i=text.indexOf('#sync=');if(i<0)return null;
+  try{const x=JSON.parse(atob(text.slice(i+6).trim().replace(/-/g,'+').replace(/_/g,'/')));
+    return GOOD_URL.test(x.url)&&/^[0-9a-f]{32}$/.test(x.key)?{url:x.url,key:x.key}:null}catch(e){return null}}
+const shareLink=()=>location.href.split('#')[0]+'#sync='+btoa(JSON.stringify({url:cfg.url,key:cfg.key})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){
+  const a=el('textarea');a.value=t;document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}a.remove();return ok}}
+async function connect(to){
+  const r=await ask(to.url,{key:to.key,epoch:'',since:0,push:[]});
+  cfg={url:to.url,key:to.key,epoch:r.epoch,since:0,sent:{}};keep();await sync()}
+function drawSync(){
+  const box=el('section'),msg=el('p');msg.id='msg';msg.setAttribute('role','status');
+  const tell=(t,bad)=>{msg.textContent=t;msg.className=bad?'bad':''};
+  const button=(t,cls,f)=>{const b=el('button',cls,t);b.type='button';b.onclick=f;return b};
+  if(cfg.url){
+    const st=el('p','',netText);st.id='state';st.className=netBad?'bad':'';
+    box.append(el('h2','','Синхронізацію ввімкнено'),st,
+      el('p','note','Зміни самі зберігаються на вашому Google Диску у файлі omiky-istoriia.json і з\'являються на інших підключених пристроях.'),
+      button('Синхронізувати зараз','main',async()=>{tell('');await sync()}),
+      button('Скопіювати посилання для іншого пристрою','plain',async()=>tell(await copyText(shareLink())?'Скопійовано. Надішліть це посилання лише собі: воно відкриває доступ до вашої історії.':'Не вдалося скопіювати.')),
+      button('Вимкнути на цьому пристрої','danger',()=>{if(!confirm('Вимкнути синхронізацію? Виміри залишаться на пристрої та на Диску.'))return;
+        cfg={};keep();net('');drawSync()}),msg);
+  }else{
+    if(!cfg.key){cfg.key=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');keep()}
+    const ol=el('ol'),li=(...x)=>{const e=el('li');e.append(...x);ol.append(e)};
+    const a=el('a','','script.google.com');a.href='https://script.google.com/home/projects/create';a.target='_blank';a.rel='noopener';
+    li(button('Скопіювати скрипт','plain',async()=>tell(await copyText(script(cfg.key))?'Скрипт скопійовано.':'Не вдалося скопіювати.',false)));
+    li('Відкрийте ',a,', видаліть весь код у редакторі, вставте скопійований і збережіть.');
+    li('Натисніть Deploy, потім New deployment і виберіть тип Web app. Execute as: ',el('b','','Me'),'. Who has access: ',el('b','','Anyone'),'.');
+    li('Підтвердьте доступ до свого Диска. Google попередить, що застосунок не перевірений: це ваш власний скрипт, тож виберіть Advanced і продовжте.');
+    const inp=el('input');inp.autocomplete='off';inp.placeholder='https://script.google.com/…/exec';
+    const lab=el('label','f','Адреса скрипта або посилання з іншого пристрою');lab.append(inp);
+    const go=button('Підключити','main',async()=>{const v=inp.value.trim(),to=parseLink(v)||(GOOD_URL.test(v)?{url:v,key:cfg.key}:null);
+      if(!to){tell('Вставте адресу Web app, що закінчується на /exec, або посилання з уже підключеного пристрою.',true);return}
+      go.disabled=true;tell('Підключаю…');
+      try{await connect(to);drawSync()}catch(e){tell(e instanceof TypeError?"Не вдалося з'єднатися. Перевірте інтернет і чи доступ до скрипта має «Anyone».":why(e),true)}finally{go.disabled=false}});
+    box.append(el('h2','','Синхронізація між пристроями'),
+      el('p','note','Налаштуйте один раз на комп\'ютері. На телефоні досить вставити посилання з комп\'ютера в поле нижче.'),ol,lab,go,msg)}
+  $('sync').replaceChildren(box)}
+async function fromLink(){
+  const to=parseLink(location.hash);if(!location.hash.startsWith('#sync='))return;
+  history.replaceState(null,'',location.href.split('#')[0]);
+  if(!to){say('Посилання для синхронізації пошкоджене.',true);return}
+  if(cfg.url===to.url&&cfg.key===to.key)return;
+  if(!confirm('Підключити цей пристрій до історії на Google Диску? Погоджуйтеся, лише якщо це посилання створили ви.'))return;
+  try{await connect(to)}catch(e){say(why(e),true)}}
+$('remove').onclick=()=>{if(confirm('Видалити трансформатор '+(S.cur+1)+' разом із його вимірами?')){S.list.splice(S.cur,1);S.cur=0;draw();scrollTo(0,0)}};
+
+/* Витяг: сторінка в пунктах A4, малюється на canvas */
+const W=595,H=842,M=36,F='system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+const COL=[M,M+123,M+223,M+323,M+423,W-M],NUM=[M,M+43,M+163,M+283,M+403,W-M],BARE=[M,M+131,M+262,M+392,W-M];
+function txt(c,s,x,y,o={}){c.font=(o.b?'600 ':'')+(o.s||10)+'px '+F;c.fillStyle=o.c||'#14232d';c.textAlign=o.a||'left';c.fillText(s,x,y,o.w)}
+function cells(c,y,vals,o={}){
+  const cols=o.cols||COL,last=vals.length-1,left=cols!==BARE&&cols!==NUM;
+  if(o.fill){c.fillStyle=o.fill;c.fillRect(cols[0],y,cols[cols.length-1]-cols[0],18)}
+  c.strokeStyle='#98a5ad';c.lineWidth=.6;
+  vals.forEach((v,i)=>{c.strokeRect(cols[i],y,cols[i+1]-cols[i],18);
+    txt(c,v,i||!left?(cols[i]+cols[i+1])/2:cols[i]+5,y+12.5,{a:i||!left?'center':'left',b:o.b||(o.bad&&i===last),c:o.bad&&i===last?'#a80f1c':undefined,s:9.5,w:cols[i+1]-cols[i]-6})})}
+function wrapText(s,size,width){
+  const c=wrapText.c||(wrapText.c=document.createElement('canvas').getContext('2d'));c.font='600 '+size+'px '+F;
+  const out=[];let line='';
+  for(let w of s.split(/\s+/)){
+    while(c.measureText(w).width>width){let n=w.length;while(n>1&&c.measureText(w.slice(0,n)).width>width)n--;if(line){out.push(line);line=''}out.push(w.slice(0,n));w=w.slice(n)}
+    const t=line?line+' '+w:w;if(c.measureText(t).width>width){out.push(line);line=w}else line=t}
+  if(line)out.push(line);return out}
+function table(title,head,rows,cols){return{t:{title,head,rows},h:22+18*(rows.length+1)+10,draw(c,y){
+  txt(c,title,M,y+15,{b:1,s:11.5});cells(c,y+22,head,{b:1,fill:'#e4eaed',cols});
+  rows.forEach((r,i)=>cells(c,y+40+i*18,r.v,{bad:r.bad,fill:r.bad?'#fbe3e4':null,cols}))}}}
+function lines(arr,size,opt={}){const lh=size*1.4;return{p:arr,h:arr.length*lh+(opt.after||0),draw(c,y){arr.forEach((s,i)=>txt(c,s,M,y+size+i*lh,{s:size,...opt}))}}}
+function report(){
+  const out=[lines(['Вимірювання трансформаторів'],18,{b:1,after:6})];
+  const info=[];if(S.object.trim())info.push(...wrapText("Об'єкт: "+S.object.trim(),11,W-2*M));
+  if(S.date)info.push('Дата: '+S.date.split('-').reverse().join('.'));
+  if(info.length)out.push(lines(info,11,{after:8}));
+  let any=false;
+  S.list.forEach((t,n)=>{
+    const res=resistance(t),ins=INS.map((x,i)=>[x,t.ins[i]]).filter(r=>filled(r[1])),cab=t.cables.map((k,i)=>[k.note.trim()||(t.cables.length>1?'Кабель '+(i+1):''),k.v]).filter(r=>filled(r[1]));
+    if(!res.length&&!ins.length&&!cab.length)return;any=true;
+    const intro=[lines(wrapText('Трансформатор '+(t.name.trim()||n+1),14,W-2*M),14,{b:1,after:3})];
+    const k=counts(t);
+    if(t.temp.trim())intro.push(lines(wrapText('Температура: '+t.temp.trim()+' °C',10.5,W-2*M),10.5));
+    if(k.done)intro.push(lines([k.bad?'Різниця опорів понад 2%: '+k.bad+' з '+k.done:'Різниця опорів у межах 2% в усіх рядках ('+k.done+')'],10.5,{b:1,c:k.bad?'#a80f1c':'#14232d',after:4}));
+    const body=res.map(s=>table(s.title,[...(s.no?['№']:[]),...s.names,'Різниця, %'],s.rows.map(([no,v])=>{const d=diff(v);
+      return{bad:!!d&&d.bad,v:[...(s.no?[no]:[]),...v.map(comma),d?fmt(d.up):'—']}}),s.no?NUM:BARE));
+    if(ins.length)body.push(table('Опір ізоляції',['Ділянка','R15','R60','Кабс'],ins.map(([x,v])=>{const q=kabs(v);return{v:[x,...v.map(comma),q==null?'—':fmt(q)]}}),COL.slice(0,5)));
+    if(cab.length)body.push(table('Ізоляція кабелів',['Кабель','A','B','C'],cab.map(([x,v])=>({v:[x,...v.map(comma)]})),[M,M+307,M+379,M+451,W-M]));
+    const first=[...intro,body.shift()];
+    out.push({parts:first,h:first.reduce((a,b)=>a+b.h,0),draw(c,y){for(const b of first){b.draw(c,y);y+=b.h}}},...body)});
+  return any?out:null}
+function canvas(h,scale){const e=document.createElement('canvas');e.width=Math.round(W*scale);e.height=Math.round(h*scale);
+  const c=e.getContext('2d');c.scale(scale,scale);c.fillStyle='#fff';c.fillRect(0,0,W,h);return[e,c]}
+function pages(items){
+  const all=[];let e,c,y=1e9;
+  for(const b of items){if(y+b.h>H-M){[e,c]=canvas(H,2.8);all.push(e);y=M}b.draw(c,y);y+=b.h}
+  if(all.length>1)all.forEach((e,i)=>txt(e.getContext('2d'),(i+1)+' / '+all.length,W-M,H-18,{a:'right',s:9}));
+  return all}
+function makePdf(list){
+  const enc=new TextEncoder(),parts=[],off=[];let len=0;
+  const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+  const obj=(n,f)=>{off[n]=len;put(n+' 0 obj\n');f();put('\nendobj\n')};
+  put('%PDF-1.4\n');
+  obj(1,()=>put('<</Type/Catalog/Pages 2 0 R>>'));
+  obj(2,()=>put('<</Type/Pages/Count '+list.length+'/Kids['+list.map((_,i)=>(3+i*3)+' 0 R').join(' ')+']>>'));
+  list.forEach((e,i)=>{const n=3+i*3,raw=atob(e.toDataURL('image/jpeg',.93).split(',')[1]),jpg=Uint8Array.from(raw,x=>x.charCodeAt(0));
+    const cmd='q '+W+' 0 0 '+H+' 0 0 cm /I Do Q';
+    obj(n,()=>put('<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+W+' '+H+']/Resources<</XObject<</I '+(n+1)+' 0 R>>>>/Contents '+(n+2)+' 0 R>>'));
+    obj(n+1,()=>{put('<</Type/XObject/Subtype/Image/Width '+e.width+'/Height '+e.height+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+jpg.length+'>>\nstream\n');put(jpg);put('\nendstream')});
+    obj(n+2,()=>put('<</Length '+cmd.length+'>>\nstream\n'+cmd+'\nendstream'))});
+  const x=len,total=off.length;
+  put('xref\n0 '+total+'\n0000000000 65535 f \n'+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join(''));
+  put('trailer\n<</Size '+total+'/Root 1 0 R>>\nstartxref\n'+x+'\n%%EOF');
+  return new Blob(parts,{type:'application/pdf'})}
+async function deliver(blob,ext){
+  const base=['Оміки',S.object.trim(),S.date].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]+/g,'-').slice(0,90);
+  const file=new File([blob],base+'.'+ext,{type:blob.type});
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+  const a=el('a');a.href=URL.createObjectURL(blob);a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+async function copyReport(items){
+  const box=el('div'),plain=[];
+  for(const b of items.flatMap(x=>x.parts||[x])){
+    if(b.p){b.p.forEach(x=>{box.append(el('p','',x));plain.push(x)});continue}
+    const{title,head,rows}=b.t,tb=el('table'),add=(v,tag,bad)=>{const tr=el('tr');v.forEach((x,i)=>{const c=el(tag,'',x);
+      c.style.cssText='border:1px solid #000;padding:2px 8px'+(bad&&i===v.length-1?';color:#a80f1c;font-weight:bold':'');tr.append(c)});tb.append(tr);plain.push(v.join('\t'))};
+    tb.style.borderCollapse='collapse';box.append(el('p','',title),tb);plain.push('',title);add(head,'th');rows.forEach(r=>add(r.v,'td',r.bad));plain.push('')}
+  const text=plain.join('\n');
+  try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([box.innerHTML],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})]);return true}
+  catch(e){return copyText(text)}}
+async function output(kind){
+  if(document.querySelector('main .g input.err')){say('Виправте поля з червоною рамкою: там не число.',true);return}
+  const items=report();if(!items){say('Немає вимірів для витягу. Введіть хоча б один.',true);return}
+  try{
+    if(kind==='copy'){say(await copyReport(items)?'Скопійовано. Вставте у Word або Excel.':'Не вдалося скопіювати.',false);return}
+    if(kind==='pdf')await deliver(makePdf(pages(items)),'pdf');
+    else{const[e,c]=canvas(items.reduce((a,b)=>a+b.h,0)+2*M,2.4);let y=M;for(const b of items){b.draw(c,y);y+=b.h}
+      await deliver(await new Promise((ok,no)=>e.toBlob(b=>b?ok(b):no(new Error('canvas')),'image/png')),'png')}
+  }catch(e){console.error(e);say('Не вдалося створити файл. Спробуйте інший формат.',true)}}
+$('pdf').onclick=()=>output('pdf');$('png').onclick=()=>output('png');$('copy').onclick=()=>output('copy');
+
+draw();view();fromLink().then(sync);
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+</script>
+</body>
+</html>
