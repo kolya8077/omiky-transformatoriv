@@ -38,6 +38,12 @@ header .top{flex-wrap:wrap;gap:0 16px}
 .rec .bad{color:var(--bad);font-weight:650}
 .rec .st{flex:none}
 .rec .del{flex:none;font-size:15px;padding:0 12px}
+#whose{background:var(--steel);color:#fff;border-radius:4px;padding:10px 12px;margin:0 0 10px}
+main.ro input,main.ro select{background:#edf1f3;border-color:var(--line);opacity:1;color:var(--ink)}
+main.ro .edit{display:none}
+.person{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;border-top:1px solid var(--line);padding:6px 0}
+.person b{flex:1 1 100%;overflow-wrap:anywhere}.person button{background:transparent;color:var(--steel);text-decoration:underline;text-underline-offset:3px;padding:0;font-size:15px}
+.person .off{color:var(--bad)}
 .now{color:var(--steel);font-weight:650}
 .tabs{display:flex;gap:4px;margin-top:8px}
 .tabs button{padding:0 16px;border-radius:6px 6px 0 0;background:#2d5168;color:#fff}
@@ -88,6 +94,7 @@ main .cable{margin-bottom:12px}.cable+.cable{border-top:1px solid var(--line);pa
 <div class="wrap" id="hist" hidden></div>
 <div class="wrap" id="sync" hidden></div>
 <main class="wrap">
+  <p id="whose" hidden></p>
   <section>
     <div class="fields">
       <label class="f wide">Об'єкт<input id="object" autocomplete="off"></label>
@@ -133,6 +140,7 @@ function use(x){S=x;seen=content(x)}
 function put(x){localStorage.setItem(REC+x.id,JSON.stringify(x));localStorage.removeItem(DEL+x.id)}
 function drop(id,when){localStorage.removeItem(REC+id);localStorage.setItem(DEL+id,when)}
 function save(){try{
+  if(S.by){localStorage.setItem(CUR,S.id);return} // чужий вимір лише для перегляду
   const now=content(S),changed=now!==seen;
   if(changed)S.updated=Math.max(Date.now(),(S.updated||0)+1);
   if(!isEmpty(S))put(S);else if(localStorage.getItem(REC+S.id))drop(S.id,S.updated);
@@ -173,8 +181,8 @@ function draw(){
   $('object').value=S.object;$('date').value=S.date;$('name').value=t.name;$('temp').value=t.temp;
   $('tabs').replaceChildren(...S.list.map((x,i)=>{const b=el('button','','Т-'+(i+1));b.type='button';b.setAttribute('aria-pressed',i===S.cur);
     b.setAttribute('aria-label','Трансформатор '+(i+1));b.onclick=()=>{S.cur=i;draw()};return b}));
-  if(S.list.length<2){const b=el('button','','+ Трансформатор');b.type='button';b.onclick=()=>{S.list.push(newT());S.cur=1;draw();scrollTo(0,0)};$('tabs').append(b)}
-  $('remove').hidden=S.list.length<2;
+  if(S.list.length<2&&!S.by){const b=el('button','','+ Трансформатор');b.type='button';b.onclick=()=>{S.list.push(newT());S.cur=1;draw();scrollTo(0,0)};$('tabs').append(b)}
+  $('remove').hidden=S.list.length<2||!!S.by;
 
   const w=block('Опір обмоток','Різниця: на скільки найбільше значення перевищує найменше. Червоне означає понад 2%.');
   for(const[n,a,title]of[[HV,t.hv,'ВН'],[LP,t.lp,'НН'],[LV,t.lv,'НН']]){const s=el('div','set');s.append(headRow(n),diffRow(n,a,'',title));w.append(s)}
@@ -205,13 +213,18 @@ function draw(){
     q.setAttribute('aria-label',no+', коментар');q.oninput=()=>{k.note=q.value;save()};l.append(q);
     const ch=el('div','g cab'),cr=el('div','g cab');heads(ch,['A','B','C']);
     ['A','B','C'].forEach((n,j)=>cr.append(field(k.v,j,no+', '+n)));
-    if(t.cables.length>1){const top=el('div','top'),x=el('button','del','Видалити');x.type='button';x.setAttribute('aria-label','Видалити кабель '+(i+1));
+    if(t.cables.length>1){const top=el('div','top'),x=el('button','del edit','Видалити');x.type='button';x.setAttribute('aria-label','Видалити кабель '+(i+1));
       x.onclick=()=>{if((filled(k.v)||k.note.trim())&&!confirm('Видалити кабель '+(i+1)+' разом із вимірами?'))return;t.cables.splice(i,1);draw()};
       top.append(el('b','',no),x);d.append(top)}
     d.append(l,ch,cr);c.append(d)});
-  const add=el('button','plain','+ Додати кабель');add.type='button';
+  const add=el('button','plain edit','+ Додати кабель');add.type='button';
   add.onclick=()=>{t.cables.push(newCable());draw();document.querySelector('.cable:last-of-type input').focus()};c.append(add);
-  $('form').replaceChildren(w,p,v2,z,c);update()}
+  $('form').replaceChildren(w,p,v2,z,c);
+  const main=document.querySelector('main'),ro=!!S.by;main.classList.toggle('ro',ro);
+  main.querySelectorAll('input').forEach(e=>e.readOnly=ro);q.disabled=ro;
+  $('whose').hidden=!ro;$('whose').textContent=ro?'Вимір із доступу «'+who(S.by)+'». Лише перегляд.':'';
+  update()}
+const who=id=>cfg.names&&cfg.names[id]||'Колега';
 
 function resistance(t){
   const h=tapHead(t);
@@ -240,21 +253,28 @@ $('reset').onclick=()=>{
 
 /* Історія */
 const dmy=d=>d?d.split('-').reverse().join('.'):'Без дати';
+let show='';
 function drawHistory(){
-  const list=records();
+  const all=records(),others=[...new Set(all.map(x=>x.by).filter(Boolean))];
+  if(!others.includes(show)&&show!=='mine')show='';
+  const list=all.filter(x=>!show||(show==='mine'?!x.by:x.by===show));
   $('hist').replaceChildren(...list.map(x=>{
     const card=el('div','rec'),go=el('button','go'),del=el('button','del','Видалити');go.type=del.type='button';
     go.append(el('b','',x.object.trim()||'Без назви об\'єкта'),el('span','note',dmy(x.date)));go.lastChild.style.margin=0;
+    if(x.by)go.append(el('span','',who(x.by)+', лише перегляд'));
     if(x.id===S.id)go.append(el('span','now','Зараз відкритий'));
     x.list.forEach((t,i)=>{const k=counts(t),row=el('span','t');
       row.append(el('span','','Т-'+(i+1)+(t.name.trim()?'  '+t.name.trim():'')),
         el('span','st'+(k.bad?' bad':''),k.bad?'Понад 2%: '+k.bad:k.done?'У межах 2%':'Без різниці'));go.append(row)});
     go.onclick=()=>{const y=load(REC+x.id);if(!y){drawHistory();return}y.cur=0;use(y);draw();history.back()};
     del.setAttribute('aria-label','Видалити вимір '+(x.object.trim()||dmy(x.date)));
-    del.onclick=()=>{if(!confirm('Видалити вимір «'+(x.object.trim()||dmy(x.date))+'» з історії'+(cfg.url?' на всіх пристроях':'')+'? Повернути його не вийде.'))return;
+    del.onclick=()=>{if(!confirm('Видалити вимір «'+(x.object.trim()||dmy(x.date))+'» з історії'+(cfg.url?' на всіх пристроях і в колег':'')+'? Повернути його не вийде.'))return;
       try{drop(x.id,Math.max(Date.now(),x.updated+1))}catch(e){}
       if(x.id===S.id){use(fresh());draw()}drawHistory();soon()};
-    card.append(go,del);return card}));
+    card.append(go);if(!x.by)card.append(del);return card}));
+  if(others.length){const l=el('label','f','Чиї виміри'),q=el('select');
+    for(const[v,t]of[['','Усі'],['mine','Мої'],...others.map(x=>[x,who(x)])]){const o=el('option','',t);o.value=v;q.append(o)}
+    q.value=show;q.onchange=()=>{show=q.value;drawHistory()};l.append(q);l.style.marginBottom='10px';$('hist').prepend(l)}
   if(!list.length)$('hist').append(el('p','','Історія порожня. Вимір з\'явиться тут, щойно ви введете перші дані.'))}
 function view(){const v=history.state&&history.state.view||'',h=!!v;
   if(v==='hist')drawHistory();if(v==='sync')drawSync();
@@ -274,22 +294,31 @@ function net(text,bad){netText=text;netBad=!!bad;$('net').textContent=cfg.url?te
   const n=$('state');if(n){n.textContent=text;n.className=bad?'bad':''}}
 function soon(){if(cfg.url){net('Чекає синхронізації');clearTimeout(timer);timer=setTimeout(sync,2500)}}
 function pending(){const out=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
-    if(k.startsWith(REC)){const x=load(k);if(x&&(cfg.sent||{})[x.id]!==x.updated)out.push({id:x.id,updated:x.updated,data:{...x,cur:0}})}
+    if(k.startsWith(REC)){const x=load(k);if(x&&!x.by&&(cfg.sent||{})[x.id]!==x.updated)out.push({id:x.id,updated:x.updated,data:{...x,cur:0}})}
     else if(k.startsWith(DEL)){const id=+k.slice(DEL.length),u=+localStorage.getItem(k);if(cfg.sent[id]!==u)out.push({id,updated:u,deleted:true})}}
   return out}
 function accept(x){
-  const id=+x.id,mine=load(REC+id),at=Math.max(mine?mine.updated:0,+localStorage.getItem(DEL+id)||0);
+  const id=+x.id,mine=load(REC+id),at=Math.max(mine?mine.updated:0,+localStorage.getItem(DEL+id)||0),foreign=x.by!==cfg.me;
   if(!id||!(x.updated>0))return false;
-  if(x.updated<=at){if(x.updated===at)cfg.sent[id]=at;return false}
-  if(x.deleted){drop(id,x.updated);if(id===S.id)use(fresh())}
-  else{const d=good(x.data);if(!d)return false;d.id=id;d.updated=x.updated;put(d);if(id===S.id){d.cur=Math.min(S.cur,d.list.length-1);use(d)}}
-  cfg.sent[id]=x.updated;return id}
+  if(foreign){if(mine&&mine.by===x.by&&mine.updated===x.updated)return false} // чуже завжди таке, як на Диску
+  else if(x.updated<=at&&!(mine&&mine.by)){if(x.updated===at)cfg.sent[id]=at;return false}
+  if(x.deleted){if(foreign)localStorage.removeItem(REC+id);else drop(id,x.updated);if(id===S.id)use(fresh())}
+  else{const d=good(x.data);if(!d)return false;d.id=id;d.updated=x.updated;if(foreign)d.by=String(x.by);else delete d.by;
+    put(d);if(id===S.id){d.cur=Math.min(S.cur,d.list.length-1);use(d)}}
+  if(!foreign)cfg.sent[id]=x.updated;return id}
+function forget(){ // прибирає чужі виміри з пристрою, коли доступу більше немає
+  try{records().filter(x=>x.by).forEach(x=>localStorage.removeItem(REC+x.id))}catch(e){}
+  if(S.by){use(fresh());draw()}}
 async function ask(url,body,opt){
   const res=await fetch(url,{method:'POST',body:JSON.stringify(body),...opt}),text=await res.text();
   let r;try{r=JSON.parse(text)}catch(e){throw new Error('reply')}
   if(r.error)throw new Error(r.error==='key'?'key':'script: '+r.error);
-  if(!r.epoch||!Array.isArray(r.items))throw new Error('reply');return r}
-const why=e=>e.message==='key'?'Ключ не збігається. Скопіюйте скрипт ще раз і розгорніть нову версію.':
+  if(r.v!==2)throw new Error('old');
+  if(!r.epoch||!r.me||!Array.isArray(r.items))throw new Error('reply');
+  people=r.people||[];return r}
+let people=[];
+const why=e=>e.message==='key'?(cfg.url&&!cfg.owner?'Доступ за цим посиланням закрито. Ваші виміри лишилися на пристрої.':'Ключ не збігається. Скопіюйте скрипт ще раз і розгорніть нову версію.'):
+  e.message==='old'?'Скрипт застарілий. Скопіюйте новий і розгорніть його.':
   e.message==='reply'?'Скрипт не відповідає. Перевірте, що доступ до нього має «Anyone» (Усі).':
   e.message.startsWith('script: ')?'Помилка скрипта. '+e.message.slice(8):"Немає зв'язку. Дані збережено на пристрої.";
 async function sync(){
@@ -304,12 +333,15 @@ async function sync(){
       if(r.epoch!==cfg.epoch){cfg.epoch=r.epoch;cfg.sent={}}
       push.forEach(x=>cfg.sent[x.id]=x.updated);
       if(again)cfg.sent={};
-      const open=S,got=r.items.map(accept).filter(Boolean);cfg.since=r.rev;keep();
+      cfg.me=r.me.id;cfg.name=r.me.name;cfg.owner=!!r.me.owner;cfg.names=r.names||{};
+      const open=S,got=r.items.map(accept).filter(Boolean);cfg.since=r.rev;keep();drawPeople();
       if(S!==open){const y=scrollY;draw();scrollTo(0,y)}
       if(got.length&&!$('hist').hidden)drawHistory();
       if(!again&&!pending().length)break}
     net('Синхронізовано '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}));
-  }catch(e){console.warn('sync',e);net(e.message==='key'||e.message==='reply'||e.message.startsWith('script: ')?'Помилка синхронізації':"Немає зв'язку, дані на пристрої",true);
+  }catch(e){console.warn('sync',e);
+    if(e.message==='key'&&cfg.me&&!cfg.owner){forget();cfg.since=0;keep();if(!$('hist').hidden)drawHistory()}
+    net(['key','reply','old'].includes(e.message)||e.message.startsWith('script: ')?'Помилка синхронізації':"Немає зв'язку, дані на пристрої",true);
     const m=$('msg');if(m){m.textContent=why(e);m.className='bad'}}
   finally{busy=false}}
 addEventListener('online',sync);
@@ -330,21 +362,44 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
     const q = JSON.parse(e.postData.contents);
-    if (q.key !== KEY) return reply({ error: 'key' });
     lock.waitLock(20000);
+    const props = PropertiesService.getScriptProperties();
+    const people = JSON.parse(props.getProperty('people') || '[]');
+    const owner = { id: 'owner', name: props.getProperty('owner') || 'Власник', owner: true };
+    const me = q.key === KEY ? owner : people.find(p => !p.off && p.key === q.key);
+    if (!me) return reply({ error: 'key' });
+
+    if (q.action) {
+      if (!me.owner) return reply({ error: 'rights' });
+      const name = String(q.name || '').trim().slice(0, 40);
+      if (q.action === 'name' && name) { owner.name = name; props.setProperty('owner', name); }
+      if (q.action === 'add' && name) people.push({ id: Utilities.getUuid(), name: name, key: Utilities.getUuid().replace(/-/g, '') });
+      if (q.action === 'off') people.forEach(p => { if (p.id === q.id) { p.off = true; delete p.key; } });
+      props.setProperty('people', JSON.stringify(people));
+    }
+
     const file = store(), db = JSON.parse(file.getBlob().getDataAsString('UTF-8'));
     const extra = {};
     let changed = false;
     (q.push || []).forEach(x => {
       const old = db.items[x.id];
+      // Змінювати чи видаляти вимір може лише той, хто його створив.
+      if (old && old.by !== me.id) { extra[x.id] = true; return; }
       if (old && old.updated >= x.updated) { if (old.updated > x.updated) extra[x.id] = true; return; }
       db.rev++;
-      db.items[x.id] = { id: x.id, updated: x.updated, deleted: !!x.deleted, data: x.deleted ? null : x.data, rev: db.rev };
+      db.items[x.id] = { id: x.id, by: me.id, updated: x.updated, deleted: !!x.deleted, data: x.deleted ? null : x.data, rev: db.rev };
       changed = true;
     });
     if (changed) file.setContent(JSON.stringify(db));
     const since = q.epoch === db.epoch ? q.since || 0 : 0;
-    return reply({ epoch: db.epoch, rev: db.rev, items: Object.values(db.items).filter(x => x.rev > since || extra[x.id]) });
+    const names = { owner: owner.name };
+    people.forEach(p => { names[p.id] = p.name; });
+    return reply({
+      v: 2, epoch: db.epoch, rev: db.rev, names: names,
+      me: { id: me.id, name: me.name, owner: !!me.owner },
+      people: me.owner ? people.filter(p => !p.off) : [],
+      items: Object.values(db.items).filter(x => x.rev > since || extra[x.id])
+    });
   } catch (err) {
     return reply({ error: String(err) });
   } finally {
@@ -370,25 +425,47 @@ function reply(x) {
 const GOOD_URL=/^https:\/\/script\.google\.com\/(?:a\/[\w.-]+\/)?macros\/(?:u\/\d+\/)?s\/[\w-]+\/exec$/;
 function parseLink(text){const i=text.indexOf('#sync=');if(i<0)return null;
   try{const x=JSON.parse(atob(text.slice(i+6).trim().replace(/-/g,'+').replace(/_/g,'/')));
-    return GOOD_URL.test(x.url)&&/^[0-9a-f]{32}$/.test(x.key)?{url:x.url,key:x.key}:null}catch(e){return null}}
-const shareLink=()=>location.href.split('#')[0]+'#sync='+btoa(JSON.stringify({url:cfg.url,key:cfg.key})).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    return GOOD_URL.test(x.url)&&/^[0-9a-f]{32}$/.test(x.key)?{url:x.url,key:x.key,name:typeof x.name==='string'?x.name.slice(0,40):''}:null}catch(e){return null}}
+const makeLink=(key,name)=>location.href.split('#')[0]+'#sync='+btoa(JSON.stringify({url:cfg.url,key,name}).replace(/[^\x00-\x7f]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){
   const a=el('textarea');a.value=t;document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(x){}a.remove();return ok}}
 async function connect(to){
-  const r=await ask(to.url,{key:to.key,epoch:'',since:0,push:[]});
-  cfg={url:to.url,key:to.key,epoch:r.epoch,since:0,sent:{}};keep();await sync()}
+  const r=await ask(to.url,{key:to.key,epoch:'',since:0,push:[],...(to.own?{action:'name',name:to.own}:{})});
+  cfg={me:r.me.id,name:r.me.name,owner:!!r.me.owner,names:r.names||{},url:to.url,key:to.key,epoch:r.epoch,since:0,sent:{}};keep();await sync()}
+/* Посилання колег: бачить і створює лише власник */
+function drawPeople(){
+  const box=$('people');if(!box)return;
+  box.replaceChildren(...people.map(p=>{const d=el('div','person'),b=(t,cls,f)=>{const x=el('button',cls,t);x.type='button';x.setAttribute('aria-label',t+': '+p.name);x.onclick=f;return x};
+    d.append(el('b','',p.name),
+      b('Скопіювати посилання','',async()=>note(await copyText(makeLink(p.key,p.name))?'Посилання для «'+p.name+'» скопійовано.':'Не вдалося скопіювати.')),
+      b('Забрати доступ','off',()=>{if(confirm('Забрати доступ у «'+p.name+'»? Виміри цієї людини залишаться на вашому Диску.'))manage({action:'off',id:p.id},'Доступ для «'+p.name+'» закрито.')}));
+    return d}));
+  if(!people.length)box.append(el('p','note','Ще нікого не додано.'))}
+function note(t,bad){const m=$('msg');if(m){m.textContent=t;m.className=bad?'bad':''}}
+async function manage(act,done){
+  note('Зберігаю…');
+  try{const r=await ask(cfg.url,{key:cfg.key,epoch:cfg.epoch,since:cfg.since,push:[],...act});cfg.names=r.names||{};keep();drawPeople();note(done);return true}
+  catch(e){note(e instanceof TypeError?"Немає зв'язку. Спробуйте ще раз.":why(e),true);return false}}
 function drawSync(){
   const box=el('section'),msg=el('p');msg.id='msg';msg.setAttribute('role','status');
   const tell=(t,bad)=>{msg.textContent=t;msg.className=bad?'bad':''};
   const button=(t,cls,f)=>{const b=el('button',cls,t);b.type='button';b.onclick=f;return b};
   if(cfg.url){
     const st=el('p','',netText);st.id='state';st.className=netBad?'bad':'';
+    const turnOff=button('Вимкнути на цьому пристрої','danger',()=>{if(!confirm('Вимкнути синхронізацію? Ваші виміри залишаться на пристрої та на Диску, а виміри колег із пристрою зникнуть.'))return;
+      forget();cfg={};people=[];keep();net('');drawSync()});
     box.append(el('h2','','Синхронізацію ввімкнено'),st,
-      el('p','note','Зміни самі зберігаються на вашому Google Диску у файлі omiky-istoriia.json і з\'являються на інших підключених пристроях.'),
+      el('p','note',cfg.owner?'Ви власник: усі виміри зберігаються на вашому Google Диску у файлі omiky-istoriia.json.'
+        :'Ви підключені як «'+(cfg.name||'')+'». Свої виміри можна змінювати, чужі лише переглядати. Усі виміри лежать на Диску власника.'),
       button('Синхронізувати зараз','main',async()=>{tell('');await sync()}),
-      button('Скопіювати посилання для іншого пристрою','plain',async()=>tell(await copyText(shareLink())?'Скопійовано. Надішліть це посилання лише собі: воно відкриває доступ до вашої історії.':'Не вдалося скопіювати.')),
-      button('Вимкнути на цьому пристрої','danger',()=>{if(!confirm('Вимкнути синхронізацію? Виміри залишаться на пристрої та на Диску.'))return;
-        cfg={};keep();net('');drawSync()}),msg);
+      button('Скопіювати посилання для мого іншого пристрою','plain',async()=>tell(await copyText(makeLink(cfg.key,cfg.name))?'Скопійовано. Відкрийте його лише на своєму пристрої: воно дає всі ваші права.':'Не вдалося скопіювати.')));
+    if(cfg.owner){
+      const sec=el('section'),l=el('label','f',"Ім'я колеги"),i=el('input'),ppl=el('div');ppl.id='people';i.maxLength=40;i.autocomplete='off';l.append(i);
+      sec.append(el('h2','','Доступ для колег'),el('p','note','Кожен має власне посилання: свої виміри змінює, чужі лише переглядає. Не давайте одне посилання кільком людям.'),l,
+        button('Створити доступ','main',async()=>{const v=i.value.trim();if(!v){tell("Введіть ім'я колеги.",true);return}
+          if(await manage({action:'add',name:v},'Доступ для «'+v+'» створено. Скопіюйте посилання й надішліть.'))i.value=''}),ppl);
+      box.append(turnOff);sec.append(msg);$('sync').replaceChildren(box,sec);drawPeople();sync();return}
+    box.append(turnOff,msg);
   }else{
     if(!cfg.key){cfg.key=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');keep()}
     const ol=el('ol'),li=(...x)=>{const e=el('li');e.append(...x);ol.append(e)};
@@ -399,20 +476,21 @@ function drawSync(){
     li('Підтвердьте доступ до свого Диска. Google попередить, що застосунок не перевірений: це ваш власний скрипт, тож виберіть Advanced і продовжте.');
     const inp=el('input');inp.autocomplete='off';inp.placeholder='https://script.google.com/…/exec';
     const lab=el('label','f','Адреса скрипта або посилання з іншого пристрою');lab.append(inp);
-    const go=button('Підключити','main',async()=>{const v=inp.value.trim(),to=parseLink(v)||(GOOD_URL.test(v)?{url:v,key:cfg.key}:null);
+    const me=el('input');me.maxLength=40;me.autocomplete='off';const ml=el('label','f',"Ваше ім'я, його бачитимуть колеги");ml.append(me);ml.style.marginTop='10px';
+    const go=button('Підключити','main',async()=>{const v=inp.value.trim(),to=parseLink(v)||(GOOD_URL.test(v)?{url:v,key:cfg.key,own:me.value.trim()}:null);
       if(!to){tell('Вставте адресу Web app, що закінчується на /exec, або посилання з уже підключеного пристрою.',true);return}
       go.disabled=true;tell('Підключаю…');
       try{await connect(to);drawSync()}catch(e){tell(e instanceof TypeError?"Не вдалося з'єднатися. Перевірте інтернет і чи доступ до скрипта має «Anyone».":why(e),true)}finally{go.disabled=false}});
     box.append(el('h2','','Синхронізація між пристроями'),
-      el('p','note','Налаштуйте один раз на комп\'ютері. На телефоні досить вставити посилання з комп\'ютера в поле нижче.'),ol,lab,go,msg)}
+      el('p','note','Налаштуйте один раз на комп\'ютері. На телефоні чи в колеги досить вставити готове посилання в поле нижче, без скрипта.'),ol,lab,ml,go,msg)}
   $('sync').replaceChildren(box)}
 async function fromLink(){
   const to=parseLink(location.hash);if(!location.hash.startsWith('#sync='))return;
   history.replaceState(null,'',location.href.split('#')[0]);
   if(!to){say('Посилання для синхронізації пошкоджене.',true);return}
   if(cfg.url===to.url&&cfg.key===to.key)return;
-  if(!confirm('Підключити цей пристрій до історії на Google Диску? Погоджуйтеся, лише якщо це посилання створили ви.'))return;
-  try{await connect(to)}catch(e){say(why(e),true)}}
+  if(!confirm('Підключити цей пристрій до спільної історії'+(to.name?' як «'+to.name+'»':'')+'? Ваші виміри побачать усі, хто має доступ. Погоджуйтеся, лише якщо довіряєте тому, хто надіслав посилання.'))return;
+  try{forget();await connect(to);say('Підключено. Виміри синхронізуються самі.')}catch(e){say(why(e),true)}}
 $('remove').onclick=()=>{if(confirm('Видалити трансформатор '+(S.cur+1)+' разом із його вимірами?')){S.list.splice(S.cur,1);S.cur=0;draw();scrollTo(0,0)}};
 
 /* Витяг: сторінка в пунктах A4, малюється на canvas */
@@ -507,7 +585,10 @@ async function output(kind){
 $('pdf').onclick=()=>output('pdf');$('png').onclick=()=>output('png');$('copy').onclick=()=>output('copy');
 
 draw();view();fromLink().then(sync);
-if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+if('serviceWorker'in navigator&&location.protocol.startsWith('http')){
+  const had=navigator.serviceWorker.controller,t0=Date.now();
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&(document.hidden||Date.now()-t0<5000))location.reload()});
+  navigator.serviceWorker.register('sw.js')}
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 </script>
 </body>
