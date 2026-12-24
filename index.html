@@ -319,10 +319,10 @@ addEventListener('popstate',view);
 /* Синхронізація: сторінка надсилає зміни скрипту у вашому Google-акаунті, а він тримає один файл на Диску */
 let cfg={};try{cfg=JSON.parse(localStorage.getItem(CFG))||{}}catch(e){}
 const keep=()=>{try{localStorage.setItem(CFG,JSON.stringify(cfg))}catch(e){}};
-let busy=false,timer=0,netText='',netBad=false;
+let busy=false,again=false,timer=0,netText='',netBad=false;
 function net(text,bad){netText=text;netBad=!!bad;$('net').textContent=cfg.url?text:'';$('net').className=bad?'bad':'';
   const n=$('state');if(n){n.textContent=text;n.className=bad?'bad':''}}
-function soon(){if(cfg.url){net('Чекає синхронізації');clearTimeout(timer);timer=setTimeout(sync,2500)}}
+function soon(){if(cfg.url){net('Чекає синхронізації');clearTimeout(timer);timer=setTimeout(sync,1200)}}
 function pending(){const out=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);
     if(k.startsWith(REC)){const x=load(k);if(x&&!x.by&&(cfg.sent||{})[x.id]!==x.updated)out.push({id:x.id,updated:x.updated,data:{...x,cur:0}})}
     else if(k.startsWith(DEL)){const id=+k.slice(DEL.length),u=+localStorage.getItem(k);if(cfg.sent[id]!==u)out.push({id,updated:u,deleted:true})}}
@@ -354,31 +354,33 @@ const why=e=>e.message==='key'?(cfg.url&&!cfg.owner?'Доступ за цим п
   e.message==='reply'?'Скрипт не відповідає. Перевірте, що доступ до нього має «Anyone» (Усі).':
   e.message.startsWith('script: ')?'Помилка скрипта. '+e.message.slice(8):"Немає зв'язку. Дані збережено на пристрої.";
 async function sync(){
-  if(!cfg.url||busy)return;
+  if(!cfg.url)return;
+  if(busy){again=true;return} // зміни під час обміну підуть одразу після нього
   if(!navigator.onLine){net("Немає зв'язку, дані на пристрої");return}
   busy=true;clearTimeout(timer);net('Синхронізація…');
   try{
     for(let round=0;round<3;round++){
-      const url=cfg.url,push=pending(),r=await ask(url,{key:cfg.key,epoch:cfg.epoch||'',since:cfg.since||0,push});
+      const url=cfg.url,push=pending(),r=await ask(url,{key:cfg.key,epoch:cfg.epoch||'',since:cfg.since||0,push},document.hidden&&JSON.stringify(push).length<50000?{keepalive:true}:{});
       if(cfg.url!==url)return;
-      const again=r.epoch!==cfg.epoch&&!!cfg.epoch;
+      const rebuilt=r.epoch!==cfg.epoch&&!!cfg.epoch;
       if(r.epoch!==cfg.epoch){cfg.epoch=r.epoch;cfg.sent={}}
       push.forEach(x=>cfg.sent[x.id]=x.updated);
-      if(again)cfg.sent={};
+      if(rebuilt)cfg.sent={};
       cfg.me=r.me.id;cfg.name=r.me.name;cfg.owner=!!r.me.owner;cfg.names=r.names||{};
       const open=S,got=r.items.map(accept).filter(Boolean);cfg.since=r.rev;keep();drawPeople();
       if(S!==open){const y=scrollY;draw();scrollTo(0,y)}
       if(got.length&&!$('hist').hidden)drawHistory();
-      if(!again&&!pending().length)break}
+      if(!rebuilt&&!pending().length)break}
+    if(pending().length)again=true;
     net('Синхронізовано '+new Date().toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'}));drawPeople();
   }catch(e){console.warn('sync',e);
     if(e.message==='key'&&cfg.me&&!cfg.owner){forget();cfg.since=0;keep();if(!$('hist').hidden)drawHistory()}
     net(['key','reply','old'].includes(e.message)||e.message.startsWith('script: ')?'Помилка синхронізації':"Немає зв'язку, дані на пристрої",true);
     const m=$('msg');if(m){m.textContent=why(e);m.className='bad'}}
-  finally{busy=false}}
-addEventListener('online',sync);
+  finally{busy=false;if(again&&cfg.url){again=false;soon()}}}
+addEventListener('online',sync);addEventListener('focus',sync);addEventListener('pagehide',sync);
 document.addEventListener('visibilitychange',sync);
-setInterval(()=>{if(!document.hidden)sync()},45000);
+setInterval(()=>{if(!document.hidden&&!busy)sync()},15000);
 addEventListener('storage',e=>{if(e.key===REC+S.id&&e.newValue){const x=load(e.key);if(x&&x.updated>S.updated){x.cur=Math.min(S.cur,x.list.length-1);use(x);draw()}}
   if(e.key===CFG&&e.newValue)try{cfg=JSON.parse(e.newValue)}catch(x){}});
 

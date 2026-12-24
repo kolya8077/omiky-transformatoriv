@@ -1,5 +1,5 @@
 // Після зміни файлів збільште номер версії: телефон завантажить нову.
-const PREFIX = 'omiky-', CACHE = PREFIX + '6';
+const PREFIX = 'omiky-', CACHE = PREFIX + '7';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE)
