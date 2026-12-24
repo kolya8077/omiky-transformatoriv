@@ -8,7 +8,12 @@
 <meta name="theme-color" content="#17384d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Оміки">
-<link rel="manifest" href="manifest.webmanifest">
+<script>
+// На iPhone без маніфесту значок зберігає повну адресу сторінки разом із підключенням, а з ним лише головну
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
+const ICON=navigator.standalone===true; // відкрито зі значка на iPhone
+if(!IOS)document.write('<link rel="manifest" href="manifest.webmanifest">');
+</script>
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
@@ -39,6 +44,7 @@ header .top{flex-wrap:wrap;gap:0 16px}
 .rec .bad{color:var(--bad);font-weight:650}
 .rec .st{flex:none}
 .rec .del{flex:none;font-size:15px;padding:0 12px}
+#tip{background:#fff;border-left:6px solid #f0bd00;border-radius:4px;padding:12px;margin:0 0 10px}#tip p{margin:0 0 4px}#tip .main{width:100%;background:var(--steel);color:#fff;font-weight:650;margin-top:6px}
 #whose{background:var(--steel);color:#fff;border-radius:4px;padding:10px 12px;margin:0 0 10px}
 main.ro input,main.ro select{background:#edf1f3;border-color:var(--line);opacity:1;color:var(--ink)}
 main.ro .edit{display:none}
@@ -105,6 +111,7 @@ main .cable{margin-bottom:12px}.cable+.cable{border-top:1px solid var(--line);pa
 <div class="wrap" id="hist" hidden></div>
 <div class="wrap" id="sync" hidden></div>
 <main class="wrap">
+  <div id="tip" hidden></div>
   <p id="whose" hidden></p>
   <section>
     <div class="fields">
@@ -308,14 +315,15 @@ function drawHistory(){
     q.value=show;q.onchange=()=>{show=q.value;drawHistory()};l.append(q);l.style.marginBottom='10px';$('hist').prepend(l)}
   if(!list.length)$('hist').append(el('p','','Історія порожня. Вимір з\'явиться тут, щойно ви введете перші дані.'))}
 function view(){const v=history.state&&history.state.view||'',h=!!v;
-  if(v==='hist')drawHistory();if(v==='sync')drawSync();
-  $('hist').hidden=v!=='hist';$('sync').hidden=v!=='sync';$('back').hidden=!h;
+  if(v==='hist')drawHistory();if(v==='sync')drawSync();if(v==='icon')drawIcon();drawTip();
+  $('hist').hidden=v!=='hist';$('sync').hidden=v!=='sync'&&v!=='icon';$('back').hidden=!h;
   document.querySelector('main').hidden=$('bar').hidden=$('tabs').hidden=$('open').hidden=$('reset').hidden=$('cloud').hidden=h;
-  $('title').textContent=v==='hist'?'Історія вимірів':v==='sync'?'Google Диск':'Оміки трансформаторів';scrollTo(0,0)}
+  $('title').textContent=v==='hist'?'Історія вимірів':v==='sync'?'Google Диск':v==='icon'?'Значок на екрані':'Оміки трансформаторів';scrollTo(0,0)}
 $('open').onclick=()=>{save();history.pushState({view:'hist'},'');view();sync()};
 $('cloud').onclick=()=>{history.pushState({view:'sync'},'');view()};
 $('back').onclick=()=>{joining=null;history.back()};
 addEventListener('popstate',view);
+addEventListener('hashchange',()=>fromLink());
 
 /* Синхронізація: сторінка надсилає зміни скрипту у вашому Google-акаунті, а він тримає один файл на Диску */
 let cfg={};try{cfg=JSON.parse(localStorage.getItem(CFG))||{}}catch(e){}
@@ -482,7 +490,6 @@ const HOME_ID='AKfycbwczx3zNT8SDVqO8e49D4nesvrlm5n1OKiiZvecNgDCyATrpz3CHGc4e8cmk
 const PLAIN=/^https:\/\/script\.google\.com\/macros\/s\/([\w-]+)\/exec$/;
 const hex64=k=>url64(k.match(/../g).map(h=>String.fromCharCode(parseInt(h,16))).join(''));
 const tail=(id,key)=>(id===HOME_ID?'':id+'.')+hex64(key);
-const makeLinkFor=to=>location.href.split('#')[0].replace(/index\.html$/,'')+'#i='+tail(to.url.match(PLAIN)[1],to.key);
 function parseLink(text){
   const m=text.trim().match(/#[ki]=(?:([\w-]{20,})\.)?([\w-]{22})$/); // номер скрипта (якщо інший) і ключ
   if(m)try{const key=[...atob(m[2].replace(/-/g,'+').replace(/_/g,'/'))].map(c=>c.charCodeAt(0).toString(16).padStart(2,'0')).join('');
@@ -503,6 +510,31 @@ async function join(to,name){
 async function connect(to){
   const r=await ask(to.url,{key:to.key,epoch:'',since:0,push:[],...(to.own?{action:'name',name:to.own}:{})});
   cfg={me:r.me.id,name:r.me.name,owner:!!r.me.owner,names:r.names||{},url:to.url,key:to.key,epoch:r.epoch,since:0,sent:{}};keep();await sync()}
+/* iPhone: значок має окрему від Safari пам'ять, тому підключення йому передає адреса сторінки.
+   Особисте посилання стоїть в адресі лише поки відкрито цей екран, щоб ним випадково не поділилися. */
+function openIcon(){if(!cfg.url)return;history.pushState({view:'icon'},'',makeLink(cfg.key,cfg.name));view()}
+function drawIcon(){
+  const box=el('section'),ol=el('ol');
+  for(const x of['Натисніть «Поділитися» в Safari (квадрат зі стрілкою).','Виберіть «На початковий екран» і «Додати».','Відкрийте калькулятор із нового значка. Історія з\'явиться сама за кілька секунд.'])ol.append(el('li','',x));
+  box.append(el('h2','','Додайте значок просто з цього екрана'),ol,
+    el('p','note','Не переходьте на інший екран, поки не додасте. Якщо старий значок уже є, його виміри спершу мають бути синхронізовані, потім його можна видалити.'),
+    el('p','note','Зараз в адресі сторінки ваш особистий ключ. Не надсилайте це посилання іншим: для колег є запрошення.'));
+  $('sync').replaceChildren(box)}
+function drawTip(){
+  const t=$('tip');t.replaceChildren();t.hidden=true;
+  if(!IOS||cfg.tip===false)return;
+  const b=(x,cls,f)=>{const e=el('button',cls,x);e.type='button';e.onclick=f;return e},hide=b('Сховати','danger',()=>{cfg.tip=false;keep();drawTip()});
+  if(ICON&&!cfg.url)t.append(el('p','','Цей значок ще не підключений до вашої історії. Скопіюйте посилання для свого пристрою й вставте його тут.'),b('Вставити посилання','main',pasteLink),hide);
+  else if(!ICON&&cfg.url)t.append(el('p','','Щоб відкривати калькулятор зі значка з усією історією, додайте його звідси.'),b('Додати значок на екран','main',openIcon),hide);
+  else return;
+  t.hidden=false}
+async function pasteLink(){
+  let to=null;try{to=parseLink(await navigator.clipboard.readText())}catch(e){}
+  if(!to){history.pushState({view:'sync'},'');view();note('У буфері немає посилання. Вставте його в поле вище.',true);return}
+  if(to.invite){joining=to;history.pushState({view:'sync'},'');view();return}
+  say('Підключаю…');
+  try{await connect(to);drawTip();say('Підключено як «'+cfg.name+'». Історія на місці.')}catch(e){say(e instanceof TypeError?"Немає зв'язку. Спробуйте ще раз.":why(e),true)}}
+
 /* Посилання колег: бачить і створює лише власник */
 function drawPeople(){
   const box=$('people');if(!box)return;
@@ -534,7 +566,7 @@ function drawSync(){
   if(cfg.url){
     const st=el('p','',netText);st.id='state';st.className=netBad?'bad':'';
     const turnOff=button('Вимкнути на цьому пристрої','danger',()=>{if(!confirm('Вимкнути синхронізацію? Ваші виміри залишаться на пристрої та на Диску, а виміри колег із пристрою зникнуть.'))return;
-      forget();cfg=cfg.owner?{key:cfg.key}:{};people=[];keep();net('');drawSync()});
+      forget();cfg=cfg.owner?{key:cfg.key,off:true}:{off:true};people=[];keep();net('');drawSync()});
     box.append(el('h2','','Синхронізацію ввімкнено'),st,
       el('p','note',cfg.owner?'Ви власник: усі виміри зберігаються на вашому Google Диску у файлі omiky-istoriia.json.'
         :'Ви підключені як «'+(cfg.name||'')+'». Свої виміри можна змінювати, чужі лише переглядати. Усі виміри лежать на Диску власника.'),
@@ -549,8 +581,10 @@ function drawSync(){
         tell('Перевіряю нову адресу…');
         try{await connect({url:v,key:cfg.key});drawSync();note('Адресу змінено. Виміри на місці.')}
         catch(e){tell(e instanceof TypeError?"Не вдалося з'єднатися. Перевірте, чи доступ до скрипта мають «Усі». Стара адреса діє далі.":e.message==='key'?'У новому скрипті інший ключ. Скопіюйте скрипт звідси ще раз і введіть у дію нову версію. Стара адреса діє далі.':why(e)+' Стара адреса діє далі.',true)}}));
+      if(IOS&&!ICON)box.append(button('Додати значок на екран iPhone','plain',openIcon));
       box.append(mv);
       box.append(turnOff);sec.append(msg);$('sync').replaceChildren(box,sec);drawPeople();sync();return}
+    if(IOS&&!ICON)box.append(button('Додати значок на екран iPhone','plain',openIcon));
     box.append(turnOff,msg);
   }else if(joining){
     const i=el('input'),l=el('label','f',"Ваше ім'я"),to=joining;i.maxLength=40;i.autocomplete='name';i.id='joinname';l.append(i);
@@ -559,9 +593,7 @@ function drawSync(){
       try{await join(to,v);history.replaceState(null,'');view();say('Вітаємо, '+cfg.name+'! Можна вводити виміри.')}catch(e){tell(e instanceof TypeError?"Немає зв'язку. Спробуйте ще раз.":why(e),true)}finally{go.disabled=false}});
     box.append(el('h2','','Спільна історія вимірів'),el('p','',"Впишіть ім'я, щоб колеги бачили, хто робив вимір."),l,go,msg,
       el('p','note','Усі учасники побачать ваші виміри, також ті, що вже є на цьому пристрої. Змінювати їх зможете лише ви.'));
-    if(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone)box.append(
-      el('p','note','На iPhone спершу додайте сайт на головний екран («Поділитися», «На початковий екран»), відкрийте його звідти, натисніть «Google Диск» і вставте це запрошення. Інакше виміри лишаться в Safari, а не в застосунку.'),
-      button('Скопіювати запрошення','plain',async()=>tell(await copyText(makeLinkFor(to))?'Скопійовано.':'Не вдалося скопіювати.')))
+    if(IOS&&!ICON)box.append(el('p','note','Після входу сайт підкаже, як додати значок на головний екран.'));
   }else{
     if(!cfg.key){cfg.key=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');keep()}
     const ol=el('ol'),li=(...x)=>{const e=el('li');e.append(...x);ol.append(e)};
@@ -582,14 +614,15 @@ function drawSync(){
       el('p','note','Налаштуйте один раз на комп\'ютері. На телефоні чи в колеги досить вставити готове посилання в поле нижче, без скрипта.'),ol,lab,ml,go,msg)}
   $('sync').replaceChildren(box)}
 async function fromLink(){
-  const to=parseLink(location.hash);if(!/^#(sync|k|i)=/.test(location.hash))return;
+  const to=parseLink(location.hash);if(!/^#(sync|k|i)=/.test(location.hash)||history.state&&history.state.view==='icon')return;
+  if(ICON&&(cfg.url||cfg.off)){history.replaceState(null,'',location.href.split('#')[0]);return} // значок підключає лише перший раз
   history.replaceState(null,'',location.href.split('#')[0]);
   if(!to){say('Посилання для синхронізації пошкоджене.',true);return}
   if(cfg.url===to.url&&(cfg.key===to.key||to.invite)){if(to.invite)say('Цей пристрій уже підключено як «'+cfg.name+'».');return}
   if(to.invite){if(cfg.url){say('Спершу вимкніть теперішню синхронізацію в «Google Диск».',true);return}
     joining=to;history.pushState({view:'sync'},'');view();return}
-  if(!confirm('Підключити цей пристрій до спільної історії'+(to.name?' як «'+to.name+'»':'')+'? Ваші виміри побачать усі, хто має доступ. Погоджуйтеся, лише якщо довіряєте тому, хто надіслав посилання.'))return;
-  try{forget();await connect(to);say('Підключено як «'+cfg.name+'». Виміри синхронізуються самі.')}catch(e){say(why(e),true)}}
+  if(!ICON&&!confirm('Підключити цей пристрій до спільної історії'+(to.name?' як «'+to.name+'»':'')+'? Ваші виміри побачать усі, хто має доступ. Погоджуйтеся, лише якщо довіряєте тому, хто надіслав посилання.'))return;
+  try{forget();await connect(to);drawTip();say('Підключено як «'+cfg.name+'». Виміри синхронізуються самі.')}catch(e){say(why(e),true)}}
 $('remove').onclick=()=>{if(confirm('Видалити трансформатор '+(S.cur+1)+' разом із його вимірами?')){S.list.splice(S.cur,1);S.cur=0;draw();scrollTo(0,0)}};
 
 /* Витяг: сторінка в пунктах A4, малюється на canvas */
